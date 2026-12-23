@@ -2,7 +2,7 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : phase 1 — prototype de développement 0.1.0 pour ILIAS 10.2.**
+**Statut : phase 1 — prototype de développement 0.1.1 pour ILIAS 10.2.**
 Le point d'extension natif est prêt pour les essais d'installation sur une VM
 isolée. Cette version ne propose aucun mode d'authentification et refuse
 explicitement l'activation du plugin. Elle ne constitue pas un MFA opérationnel.
@@ -40,7 +40,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 
 - [Architecture et points de sécurité à qualifier](docs/architecture.md)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
-- [Installation et tests du prototype 0.1.0](docs/installation-dev.md)
+- [Installation et tests du prototype 0.1.1](docs/installation-dev.md)
 
 Le module TOTP indépendant utilise OTPHP et le stockage chiffré est préparé
 avec libsodium. Ils font l'objet de tests séparés, sans connexion à une base

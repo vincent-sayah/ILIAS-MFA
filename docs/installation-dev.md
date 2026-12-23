@@ -1,4 +1,4 @@
-# Version de développement 0.1.0 — ILIAS 10.2
+# Version de développement 0.1.1 — ILIAS 10.2
 
 **Instance de test uniquement.** Cette version enregistre un plugin natif mais
 n'offre aucune authentification MFA. L'activation est explicitement refusée.
@@ -49,7 +49,7 @@ l'autoloader et déclenche les scripts de build prévus par le projet ILIAS.
 Conserver leur sortie pour le diagnostic.
 
 Dans **Administration > Plugins**, rechercher **MultiFactorAuth**, version
-`0.1.0`, puis choisir **Installer**. Ne pas choisir **Activer**.
+`0.1.1`, puis choisir **Installer**. Ne pas choisir **Activer**.
 Vérifier que la méthode de connexion habituelle fonctionne toujours.
 
 ## 4. Tests de développement séparés

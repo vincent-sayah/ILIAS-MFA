@@ -32,6 +32,6 @@ done < <(find "$source_dir" -type f -name '*.php' -print0)
 mkdir -p -- "$(dirname -- "$target")"
 mkdir -- "$target"
 cp -R -- "$source_dir/." "$target/"
-printf '\nPrototype 0.1.0 copié vers %s\n' "$target"
+printf '\nPrototype 0.1.1 copié vers %s\n' "$target"
 echo 'Aucune méthode MFA activée. Reconstruire ensuite les métadonnées/autoload ILIAS.'
 echo 'Dans l’administration ILIAS, installer le plugin sans l’activer.'

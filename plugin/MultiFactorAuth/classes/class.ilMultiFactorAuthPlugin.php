@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 0.1.0: no authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 0.1.1: no authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -41,6 +41,28 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     public function getAuthIds(): array
     {
         return [];
+    }
+
+    public function getAuthIdByName(string $a_auth_name): int
+    {
+        // No auth mode is registered by this installation probe.
+        // Zero is not an authentication mode offered by this plugin.
+        return 0;
+    }
+
+    public function supportsMultiCheck(int $a_auth_id): bool
+    {
+        return false;
+    }
+
+    public function isPasswordModificationAllowed(int $a_auth_id): bool
+    {
+        return false;
+    }
+
+    public function getLocalPasswordValidationType(int $a_auth_id): int
+    {
+        return ilAuthUtils::LOCAL_PWV_NO;
     }
 
     public function activate(): bool

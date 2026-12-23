@@ -22,13 +22,26 @@ $class = new ReflectionClass(ilMultiFactorAuthPlugin::class);
 if ($class->getParentClass()->getName() !== ilAuthPlugin::class) {
     throw new RuntimeException('Mauvais parent du plugin.');
 }
+if (!$class->implementsInterface(ilAuthDefinition::class) || $class->isAbstract()) {
+    throw new RuntimeException('Le contrat ilAuthDefinition est incomplet.');
+}
+foreach ((new ReflectionClass(ilAuthDefinition::class))->getMethods() as $method) {
+    if (!$class->hasMethod($method->getName()) ||
+        $class->getMethod($method->getName())->isAbstract()) {
+        throw new RuntimeException('Méthode ilAuthDefinition manquante : ' . $method->getName());
+    }
+}
 // No constructor, DIC, database connection, login or session needed.
 $plugin = $class->newInstanceWithoutConstructor();
 if ($plugin->getAuthIds() !== [] || $plugin->isAuthActive(0) ||
-    $plugin->getMultipleAuthModeOptions(0) !== []) {
+    $plugin->getMultipleAuthModeOptions(0) !== [] ||
+    $plugin->getAuthIdByName('local_mfa') !== 0 ||
+    $plugin->supportsMultiCheck(0) ||
+    $plugin->isPasswordModificationAllowed(0) ||
+    $plugin->getLocalPasswordValidationType(0) !== ilAuthUtils::LOCAL_PWV_NO) {
     throw new RuntimeException('Le prototype expose une méthode active.');
 }
 if (!(new ReflectionClass(ilMultiFactorAuthConfigGUI::class))->isSubclassOf(ilPluginConfigGUI::class)) {
     throw new RuntimeException('Configuration incompatible.');
 }
-echo "OK : classes et signatures ILIAS compatibles ; aucune méthode active.\n";
+echo "OK : contrat complet ilAuthDefinition ; aucune méthode active.\n";

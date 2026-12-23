@@ -50,6 +50,13 @@ if [[ -r "$auth/class.ilAuthPlugin.php" ]]; then
     printf '\nSignatures des méthodes abstraites du hook :\n'
     grep -nE 'abstract (public )?function' "$auth/class.ilAuthPlugin.php" || warn 'Signatures non identifiées.'
 fi
+auth_definition="$root/components/ILIAS/Authentication/interfaces/interface.ilAuthDefinition.php"
+if [[ -r "$auth_definition" ]]; then
+    printf '\nContrat hérité ilAuthDefinition :\n'
+    grep -nE 'public[[:space:]]+function[[:space:]]+' "$auth_definition" || warn 'Signatures de l’interface non identifiées.'
+else
+    warn 'Interface ilAuthDefinition absente ou non lisible.'
+fi
 if [[ -r "$root/components/ILIAS/Authentication/service.xml" ]]; then
     grep -n 'AuthenticationHook' "$root/components/ILIAS/Authentication/service.xml" || warn 'Slot AuthenticationHook non identifié.'
 else
