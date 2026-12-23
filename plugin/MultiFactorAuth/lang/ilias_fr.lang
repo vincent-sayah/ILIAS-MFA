@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — pilote TOTP 0.2.0
+status_title#:#MultiFactorAuth — pilote TOTP 0.2.1
 activation_blocked#:#Pilote uniquement : aucune connexion ILIAS n’est protégée par ce facteur. Activation du plugin volontairement bloquée.
 status_description#:#Enrôlez et testez un facteur TOTP dans votre session d’administration de test. Les méthodes de connexion ILIAS restent inchangées.
 pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.

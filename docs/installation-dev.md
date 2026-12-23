@@ -1,7 +1,7 @@
 # Version de développement 0.1.1 — ILIAS 10.2
 
 Document historique de qualification de la version 0.1.1. Pour installer
-la version courante, suivre [le guide du pilote 0.2.0](pilot-0.2.0.md).
+la version courante, suivre [le guide du pilote 0.2.1](pilot-0.2.0.md).
 
 **Instance de test uniquement.** Cette version enregistre un plugin natif mais
 n'offre aucune authentification MFA. L'activation est explicitement refusée.

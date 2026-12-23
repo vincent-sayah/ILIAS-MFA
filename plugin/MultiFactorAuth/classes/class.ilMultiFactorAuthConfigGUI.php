@@ -223,10 +223,12 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             . '<input type="hidden" name="mfa_csrf" value="' . $this->escape($token) . '">'
             . '<input type="hidden" name="mfa_action" value="' . $this->escape($action) . '">';
         if ($code) {
+            // ILIAS HTML_Template_IT treats numeric brace expressions as
+            // template placeholders. Spell out all six digit classes.
             $content .= '<div class="form-group"><label for="mfa_code_' . $action . '">'
                 . $text('pilot_code_label') . '</label><input class="form-control"'
                 . ' id="mfa_code_' . $action . '" name="mfa_code" type="text" inputmode="numeric"'
-                . ' autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>';
+                . ' autocomplete="one-time-code" pattern="[0-9][0-9][0-9][0-9][0-9][0-9]" maxlength="6" required></div>';
         }
         if ($confirmReset) {
             $content .= '<p><label><input type="checkbox" name="mfa_reset_confirm" value="yes" required> '

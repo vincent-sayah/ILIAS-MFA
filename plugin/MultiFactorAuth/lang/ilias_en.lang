@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — TOTP pilot 0.2.0
+status_title#:#MultiFactorAuth — TOTP pilot 0.2.1
 activation_blocked#:#Development pilot only: this factor protects no ILIAS logins. Plugin activation is intentionally blocked.
 status_description#:#Enroll and test a TOTP factor in your test administration session. Existing ILIAS login methods are unchanged.
 pilot_denied#:#This pilot is restricted to the signed-in system administrator.

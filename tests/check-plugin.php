@@ -45,3 +45,27 @@ if (!(new ReflectionClass(ilMultiFactorAuthConfigGUI::class))->isSubclassOf(ilPl
     throw new RuntimeException('Configuration incompatible.');
 }
 echo "OK : contrat complet ilAuthDefinition ; aucune méthode active.\n";
+
+// Regression: ILIAS HTML_Template_IT strips unknown brace placeholders,
+// including numeric quantifiers such as {6}. Test the actual source pattern
+// against the same placeholder shape and representative form values.
+$guiSource = file_get_contents(__DIR__ . '/../plugin/MultiFactorAuth/classes/class.ilMultiFactorAuthConfigGUI.php');
+if ($guiSource === false || preg_match('/ pattern="([^"]+)"/', $guiSource, $matches) !== 1) {
+    throw new RuntimeException('Motif HTML du code TOTP introuvable.');
+}
+$pattern = $matches[1];
+$rendered = preg_replace('/\{\s*[.0-9A-Za-z_-]+\s*\}/', '', $pattern);
+if ($rendered !== $pattern) {
+    throw new RuntimeException('Motif HTML TOTP altérable par le template ILIAS.');
+}
+foreach (['123456', '012345', '000000'] as $value) {
+    if (preg_match('~\A(?:' . $pattern . ')\z~', $value) !== 1) {
+        throw new RuntimeException('Motif HTML TOTP : six chiffres refusés.');
+    }
+}
+foreach (['', '1', '12345', '1234567', '12345a', '１２３４５６', '12345 ', "123456\n"] as $value) {
+    if (preg_match('~\A(?:' . $pattern . ')\z~', $value) !== 0) {
+        throw new RuntimeException('Motif HTML TOTP : format incorrect accepté.');
+    }
+}
+echo "OK : motif HTML TOTP à six chiffres, compatible avec les placeholders ILIAS.\n";

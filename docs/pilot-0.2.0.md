@@ -1,4 +1,4 @@
-# MultiFactorAuth 0.2.0 — pilote TOTP
+# MultiFactorAuth 0.2.1 — pilote TOTP
 
 **Uniquement pour ILIAS 10.2 sur une VM isolée.** Cette version permet au compte
 administrateur système connecté d'enrôler et de tester son propre facteur TOTP.
@@ -8,7 +8,7 @@ reste bloquée. Ne pas l'utiliser comme contrôle de sécurité réel.
 ## Préparation
 
 Prendre un instantané de la VM et terminer les traitements en cours.
-La version 0.1.1 doit être présente et inactive. Vérifier la synchronisation
+La version 0.1.1 ou 0.2.0 doit être présente et inactive pour utiliser --upgrade. Vérifier la synchronisation
 horaire. Les commandes s'effectuent sur le serveur de test.
 
 ```bash
@@ -62,11 +62,17 @@ cd /var/www/ilias
 COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --no-interaction
 ```
 
-Dans **Administration > Plugins**, sélectionner MultiFactorAuth v0.2.0 et
+Dans **Administration > Plugins**, sélectionner MultiFactorAuth v0.2.1 et
 cliquer sur **Mettre à jour** (ou **Installer** si le plugin n'a pas été
 installé). La migration crée uniquement la table dédiée
 `auth_authhk_mfa10_totp` dans la base du client courant.
-Laisser le plugin **inactif**.
+Laisser le plugin **inactif**. La 0.2.1 ne change ni le schéma SQL ni
+le format des secrets chiffrés. Conserver la clé existante.
+
+La 0.2.1 corrige le champ TOTP : le quantificateur à accolades peut être
+interprété par HTML_Template_IT comme un placeholder. Le motif HTML utilise
+désormais six classes numériques successives. La validation PHP reste stricte.
+Recharger la configuration et recommencer un enrôlement si le précédent a expiré.
 
 ## Vérification dans l'interface
 
@@ -92,7 +98,7 @@ persistant et des protections supplémentaires.
 
 ## Retour arrière
 
-Le dossier de sauvegarde 0.1.1 est hors du webroot. Si nécessaire, désinstaller
+Le dossier de sauvegarde de la version précédente (0.1.1 ou 0.2.0) est hors du webroot. Si nécessaire, désinstaller
 le prototype uniquement après avoir supprimé le facteur de test par son
 interface. Déplacer le nouveau dossier hors du webroot, restaurer le dossier
 précédent puis reconstruire les artefacts. La base conserve les métadonnées
@@ -100,7 +106,7 @@ de version du plugin et la table pilote ; pour revenir exactement à 0.1.1,
 restaurer l'instantané complet VM/BDD. Ne jamais supprimer la clé si une
 donnée chiffrée doit être conservée.
 
-## Limites de 0.2.0
+## Limites de 0.2.1
 
 Le pilote ne constitue pas un MFA : aucune authentification ILIAS sécurisée,
 pas d'enrôlement des utilisateurs ordinaires, pas de QR code intégré, pas de
