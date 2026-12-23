@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+use IliasMfa\FactorStore;
+
+/**
+ * ILIAS database adapter for the development pilot, scoped by the current
+ * client's database. No user authentication fields are modified.
+ */
+final class ilMfa10FactorStore implements FactorStore
+{
+    public const TABLE = 'auth_authhk_mfa10_totp';
+
+    public function __construct(private readonly ilDBInterface $db)
+    {
+    }
+
+    public function find(int $userId): ?array
+    {
+        $res = $this->db->queryF(
+            'SELECT ciphertext, last_counter, enrolled_at FROM ' . self::TABLE . ' WHERE usr_id = %s',
+            ['integer'], [$userId]
+        );
+        $row = $this->db->fetchAssoc($res);
+        if ($row === null) {
+            return null;
+        }
+        return [
+            'ciphertext' => (string) $row['ciphertext'],
+            'last_counter' => (int) $row['last_counter'],
+            'enrolled_at' => (int) $row['enrolled_at'],
+        ];
+    }
+
+    public function create(int $userId, string $ciphertext, int $counter, int $now): bool
+    {
+        // The primary key prevents overwriting an existing enrollment even on
+        // concurrent confirmation. Database errors are propagated and handled
+        // as a failure by the GUI, without displaying the query or secret.
+        return $this->db->manipulateF(
+            'INSERT INTO ' . self::TABLE . ' (usr_id, ciphertext, last_counter, enrolled_at) VALUES (%s, %s, %s, %s)',
+            ['integer', 'text', 'integer', 'integer'], [$userId, $ciphertext, $counter, $now]
+        ) === 1;
+    }
+
+    public function consume(int $userId, string $ciphertext, int $previous, int $next): bool
+    {
+        if ($next <= $previous) {
+            return false;
+        }
+        // Compare and set in one SQL statement; a second concurrent request
+        // with the same code cannot update the record.
+        return $this->db->manipulateF(
+            'UPDATE ' . self::TABLE . ' SET last_counter = %s WHERE usr_id = %s'
+            . ' AND ciphertext = %s AND last_counter = %s AND last_counter < %s',
+            ['integer', 'integer', 'text', 'integer', 'integer'],
+            [$next, $userId, $ciphertext, $previous, $next]
+        ) === 1;
+    }
+
+    public function remove(int $userId): void
+    {
+        $this->db->manipulateF(
+            'DELETE FROM ' . self::TABLE . ' WHERE usr_id = %s',
+            ['integer'], [$userId]
+        );
+    }
+}

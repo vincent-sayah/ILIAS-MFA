@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require __DIR__ . '/../vendor/autoload.php';
+if (!defined('ILIAS_MFA_TEST_BOOTSTRAPPED')) {
+    require __DIR__ . '/../vendor/autoload.php';
+}
 
 use IliasMfa\SecretCipher;
 use IliasMfa\TotpService;

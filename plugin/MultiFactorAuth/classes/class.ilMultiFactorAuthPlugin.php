@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Phase 1: native ILIAS 10.2 AuthenticationHook registration.
+ * Phase 2: native ILIAS 10.2 registration with an admin-only TOTP pilot.
  *
  * This version deliberately exposes no authentication modes, does not
  * authenticate users, and cannot be activated. It is an installation probe,
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 0.1.1: no authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 0.2.0: no authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string

@@ -10,7 +10,7 @@ use RuntimeException;
 /**
  * Encryption of TOTP secrets at rest using authenticated libsodium encryption.
  * The caller must supply a securely provisioned deployment key from outside DB.
- * No key persistence or ILIAS integration is implemented in this version.
+ * It never generates, loads or persists the deployment key itself.
  */
 final class SecretCipher
 {

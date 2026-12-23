@@ -1,3 +1,28 @@
-status_title#:#MultiFactorAuth — version de développement 0.1.1
-activation_blocked#:#Activation volontairement bloquée : le MFA n’est pas encore disponible.
-status_description#:#Le plugin permet de qualifier le point d’extension natif. Les méthodes de connexion et les politiques de sécurité existantes restent inchangées.
+status_title#:#MultiFactorAuth — pilote TOTP 0.2.0
+activation_blocked#:#Pilote uniquement : aucune connexion ILIAS n’est protégée par ce facteur. Activation du plugin volontairement bloquée.
+status_description#:#Enrôlez et testez un facteur TOTP dans votre session d’administration de test. Les méthodes de connexion ILIAS restent inchangées.
+pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.
+pilot_unavailable#:#Pilote indisponible. Vérifiez la clé de chiffrement, les dépendances, les permissions et la mise à jour du plugin.
+pilot_schema_missing#:#La table de stockage est absente. Exécutez la mise à jour du plugin dans l’administration ILIAS.
+pilot_http_warning#:#Connexion HTTP : utilisez uniquement une VM isolée et un facteur fictif de développement. HTTPS sera obligatoire avant tout usage réel.
+pilot_bad_request#:#Requête non valide. Rechargez la configuration et réessayez.
+pilot_cancelled#:#Enrôlement annulé.
+pilot_confirmed#:#Facteur de test enrôlé. Le secret chiffré est enregistré et le code de confirmation est consommé.
+pilot_invalid_code#:#Code non valide, expiré ou déjà utilisé.
+pilot_rate_limited#:#Trop de tentatives de test. Patientez cinq minutes.
+pilot_verified#:#Code valide et consommé. Ce résultat ne modifie pas votre authentification ILIAS.
+pilot_reset#:#Facteur de test supprimé.
+pilot_enrolled#:#Facteur TOTP de test enregistré
+pilot_wait_new_code#:#Attendez le code suivant si vous venez de confirmer l’enrôlement. Un code ne doit jamais pouvoir être accepté deux fois.
+pilot_pending#:#Associer une application Authenticator
+pilot_manual_instructions#:#Ajoutez manuellement un compte de test dans votre application, de type basé sur le temps (TOTP, SHA-1, 6 chiffres, période 30 secondes).
+pilot_manual_key#:#Clé de configuration temporaire
+pilot_expiry#:#La procédure expire après cinq minutes ou cinq tentatives de confirmation. Ne communiquez jamais cette clé.
+pilot_not_enrolled#:#Aucun facteur de test enregistré
+pilot_begin_button#:#Créer un facteur TOTP de test
+pilot_confirm_button#:#Confirmer l’enrôlement
+pilot_cancel_button#:#Annuler l’enrôlement
+pilot_verify_button#:#Vérifier le code de test
+pilot_reset_button#:#Supprimer le facteur de test
+pilot_reset_confirm#:#Je confirme la suppression de mon facteur de test.
+pilot_code_label#:#Code TOTP à six chiffres

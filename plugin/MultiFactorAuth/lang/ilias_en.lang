@@ -1,3 +1,28 @@
-status_title#:#MultiFactorAuth — development version 0.1.1
-activation_blocked#:#Activation intentionally blocked: MFA is not yet available.
-status_description#:#The plugin detects the native authentication hook. Existing login methods and security policies are unchanged.
+status_title#:#MultiFactorAuth — TOTP pilot 0.2.0
+activation_blocked#:#Development pilot only: this factor protects no ILIAS logins. Plugin activation is intentionally blocked.
+status_description#:#Enroll and test a TOTP factor in your test administration session. Existing ILIAS login methods are unchanged.
+pilot_denied#:#This pilot is restricted to the signed-in system administrator.
+pilot_unavailable#:#Pilot unavailable. Check the encryption key, dependencies, permissions and plugin update.
+pilot_schema_missing#:#The storage table is missing. Update the plugin in ILIAS administration.
+pilot_http_warning#:#HTTP connection: use only an isolated VM and a fictional development factor. HTTPS will be required for real usage.
+pilot_bad_request#:#Invalid request. Reload the configuration and try again.
+pilot_cancelled#:#Enrollment cancelled.
+pilot_confirmed#:#Test factor enrolled. The encrypted secret is stored and the confirmation code has been consumed.
+pilot_invalid_code#:#Invalid, expired or previously used code.
+pilot_rate_limited#:#Too many test attempts. Wait five minutes.
+pilot_verified#:#Code valid and consumed. This does not change your ILIAS authentication.
+pilot_reset#:#Test factor removed.
+pilot_enrolled#:#Test TOTP factor enrolled
+pilot_wait_new_code#:#Wait for the next code if you have just confirmed enrollment. A code must never be accepted twice.
+pilot_pending#:#Pair an authenticator application
+pilot_manual_instructions#:#Manually add a test account in your app of the time-based type (TOTP, SHA-1, six digits, 30-second period).
+pilot_manual_key#:#Temporary setup key
+pilot_expiry#:#The procedure expires after five minutes or five confirmation attempts. Never share this key.
+pilot_not_enrolled#:#No test factor enrolled
+pilot_begin_button#:#Create a test TOTP factor
+pilot_confirm_button#:#Confirm enrollment
+pilot_cancel_button#:#Cancel enrollment
+pilot_verify_button#:#Verify test code
+pilot_reset_button#:#Remove test factor
+pilot_reset_confirm#:#I confirm the removal of my test factor.
+pilot_code_label#:#Six-digit TOTP code
