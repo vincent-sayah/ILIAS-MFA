@@ -13,6 +13,7 @@ horaire. Les commandes s'effectuent sur le serveur de test.
 
 ```bash
 cd /opt/ILIAS-MFA
+umask 022
 git pull --ff-only origin main
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-interaction --no-plugins --no-scripts --prefer-dist
 COMPOSER_ALLOW_SUPERUSER=1 composer audit
@@ -35,6 +36,9 @@ l'autoloader et les dépendances natives de la version ILIAS installée.
 Il copie seulement OTPHP 11.6.0 (sources et licence) depuis le répertoire
 vendor qualifié, sans installer un deuxième autoloader Composer dans ILIAS.
 Les dépendances compatibles déjà livrées par ILIAS 10.2 sont utilisées.
+Le script fixe explicitement les permissions de la copie temporaire :
+répertoires 0755 et fichiers 0644. Il ne modifie pas les permissions du cœur,
+des sauvegardes ni de la clé de chiffrement.
 Si un test échoue, l'ancien plugin est conservé.
 En cas de succès, la version précédente est placée dans un répertoire
 `.mfa-backup.*` sous la racine non publique d'ILIAS.
@@ -59,8 +63,13 @@ les restrictions PHP-FPM ; ne pas désactiver les protections.
 
 ```bash
 cd /var/www/ilias
-COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --no-interaction
+(umask 022; COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --no-interaction)
 ```
+
+La reconstruction sous un umask 0077 peut générer des scripts publics et un
+.htaccess illisibles pour Apache. Toujours appliquer umask 022 à cette commande.
+Ne pas effectuer de chmod global sur ILIAS. Les opérations sur la clé restent
+isolées et conservent les permissions 0640.
 
 Dans **Administration > Plugins**, sélectionner MultiFactorAuth v0.2.1 et
 cliquer sur **Mettre à jour** (ou **Installer** si le plugin n'a pas été

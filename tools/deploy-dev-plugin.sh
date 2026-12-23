@@ -58,7 +58,20 @@ mkdir -p -- "$stage/src" "$stage/vendor/spomky-labs/otphp"
 cp -- "$repo/src/"{FactorStore,TotpService,SecretCipher,PilotEnrollment}.php "$stage/src/"
 cp -R -- "$otp_dir/src" "$stage/vendor/spomky-labs/otphp/"
 cp -- "$otp_dir/LICENSE" "$otp_dir/composer.json" "$stage/vendor/spomky-labs/otphp/"
-chmod 0755 "$stage"
+# cp -R can retain restrictive source modes even with umask 022.
+# Only normalize the staged distributable plugin, never the existing ILIAS
+# tree, the repository, the backup, or the encryption key.
+if [[ -n "$(find "$stage" ! -type d ! -type f -print -quit)" ]]; then
+    echo 'Le plugin contient un lien ou fichier spécial : déploiement interrompu.' >&2
+    exit 3
+fi
+find "$stage" -type d -exec chmod 0755 {} +
+find "$stage" -type f -exec chmod 0644 {} +
+if [[ -n "$(find "$stage" \( -type d ! -perm 0755 -o -type f ! -perm 0644 \) -print -quit)" ]]; then
+    echo 'Permissions du plugin préparé non conformes.' >&2
+    exit 3
+fi
+echo 'OK : permissions du plugin préparé (répertoires 0755, fichiers 0644).'
 while IFS= read -r -d '' file; do
     "$php_bin" -l "$file"
 done < <(find "$stage/classes" "$stage/src" "$stage/plugin.php" "$stage/vendor/mfa-otp-bootstrap.php" -type f -name '*.php' -print0)
@@ -81,5 +94,5 @@ if ! mv -- "$stage" "$target"; then
 fi
 printf '\nPilote 0.2.1 copié vers %s\n' "$target"
 [[ -z "$backup" ]] || printf 'Ancienne version conservée hors du webroot : %s/MultiFactorAuth\n' "$backup"
-echo 'Reconstruire les artefacts ILIAS, puis mettre à jour (ou installer) le plugin dans l’administration.'
+echo 'Avec umask 022, reconstruire les artefacts ILIAS, puis mettre à jour (ou installer) le plugin dans l’administration.'
 echo 'Ne pas activer le plugin : le pilote ne protège pas les connexions ILIAS.'
