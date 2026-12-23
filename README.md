@@ -1,1 +1,41 @@
-# ILIAS-MFA
+# ILIAS MFA — MultiFactorAuth
+
+Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
+
+**Statut : phase 0 — qualification technique.** Aucun plugin d'authentification n'est encore fourni. Ne pas installer ni activer une nouvelle méthode d'authentification en production à ce stade.
+
+## Objectifs
+
+- V1 : mot de passe ILIAS + code TOTP (RFC 6238), enrôlement et récupération sécurisés.
+- Appliquer le second facteur **avant** l'ouverture de la session authentifiée ILIAS.
+- Privilégier le point d'extension natif `AuthenticationHook`, sans modifier le cœur si cela permet réellement d'empêcher les contournements.
+- Cibler d'abord ILIAS 10.2 sur une instance de test isolée, puis qualifier les autres versions 10.x.
+- Administration : activation progressive, politique MFA par population, réinitialisation contrôlée et journalisation.
+- V2 envisagée : WebAuthn/FIDO2.
+
+L'authentification OIDC relève d'une politique distincte : ne pas considérer une authentification externe comme multifacteur sans assurance vérifiée du fournisseur d'identité.
+
+## Phase 0 — diagnostic en lecture seule
+
+Sur le **serveur de test**, avec un compte habilité à lire les fichiers ILIAS :
+
+```bash
+git clone https://github.com/vincent-sayah/ILIAS-MFA.git
+cd ILIAS-MFA
+bash tools/preflight.sh /var/www/ilias
+```
+
+Le chemin en argument est à adapter à l'installation réelle. Si PHP-FPM utilise une version PHP différente du CLI par défaut, sélectionner explicitement le binaire compatible avec le serveur :
+
+```bash
+PHP_BIN=/opt/remi/php82/root/usr/bin/php bash tools/preflight.sh /var/www/ilias
+```
+
+Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS et ne lit pas les secrets de configuration. Il vérifie la version ILIAS, les API d'authentification, les chemins de personnalisation, PHP CLI, les extensions nécessaires et l'état de synchronisation horaire si disponible. Il n'atteste pas que PHP-FPM utilise le même environnement que PHP CLI.
+
+## Documentation de développement
+
+- [Architecture et points de sécurité à qualifier](docs/architecture.md)
+- [Diagnostic préalable de la VM](tools/preflight.sh)
+
+Avant le développement de l'intégration, réaliser un instantané de la VM et prévoir un compte de test distinct du compte administrateur de secours. Ne jamais publier de clés, secrets TOTP, bases de données, identifiants réels ni configuration propre à un environnement.
