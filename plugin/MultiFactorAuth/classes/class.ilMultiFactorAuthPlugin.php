@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Phase 1: native ILIAS 10.2 AuthenticationHook registration.
+ *
+ * This version deliberately exposes no authentication modes, does not
+ * authenticate users, and cannot be activated. It is an installation probe,
+ * not a security control.
+ */
+final class ilMultiFactorAuthPlugin extends ilAuthPlugin
+{
+    public function isExternalAccountNameRequired(int $a_auth_id): bool
+    {
+        return false;
+    }
+
+    public function getProvider(ilAuthCredentials $credentials, string $a_auth_id): ilAuthProviderInterface
+    {
+        // No provider may authenticate a user until the complete MFA flow
+        // and the prevention of fallback authentication have been qualified.
+        throw new LogicException('MultiFactorAuth 0.1.0: no authentication provider enabled.');
+    }
+
+    public function getAuthName(int $a_auth_id): string
+    {
+        return 'MultiFactorAuth';
+    }
+
+    public function getMultipleAuthModeOptions(int $a_auth_id): array
+    {
+        return [];
+    }
+
+    public function isAuthActive(int $a_auth_id): bool
+    {
+        return false;
+    }
+
+    public function getAuthIds(): array
+    {
+        return [];
+    }
+
+    public function activate(): bool
+    {
+        // ILIAS 10.2's administration GUI reports activation success even
+        // if activate() returns false, so throw a handled exception instead.
+        throw new RuntimeException($this->txt('activation_blocked'));
+    }
+}

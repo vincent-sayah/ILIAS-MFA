@@ -1,0 +1,22 @@
+{
+  "name": "ilias-mfa/development",
+  "description": "Development and isolated tests for the ILIAS MFA plugin",
+  "type": "project",
+  "require": {
+    "php": ">=8.2 <8.4",
+    "ext-sodium": "*",
+    "spomky-labs/otphp": "11.6.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "IliasMfa\\": "src/"
+    }
+  },
+  "config": {
+    "allow-plugins": false,
+    "sort-packages": true
+  },
+  "scripts": {
+    "test": "@php tests/test-totp.php"
+  }
+}

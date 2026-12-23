@@ -1,0 +1,6 @@
+/vendor/
+/.env
+/.env.*
+/*.key
+/*.pem
+/.phpunit.cache/
