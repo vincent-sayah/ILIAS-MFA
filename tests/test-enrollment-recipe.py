@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import pathlib
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -66,6 +67,33 @@ class PolicyRecipeTest(unittest.TestCase):
             self.assertIn("u.usr_id=99", args[-1])
         with self.assertRaises(PatchError):
             maintenance.database_preflight('ilias;DROP',99)
+
+    def test_html_totp_pattern_in_generated_login(self):
+        # The admin GUI no longer accepts a TOTP. Verify the actual generated
+        # ILIAS login form, not merely a string in the recipe or removed GUI.
+        if not (ARGS.root or ARGS.reference_dir):
+            self.skipTest('Sources officielles non fournies.')
+        spec = next(spec for spec in policy.recipe(99,'b'*64) if spec.path == policy.GUI)
+        source = pathlib.Path(ARGS.root)/spec.path if ARGS.root else pathlib.Path(ARGS.reference_dir)/pathlib.Path(spec.path).name
+        generated = spec.replacement(source.read_bytes()).decode()
+        show = generated.split('private function mfa10Show(bool $failed = false): void',1)[1]
+        show = show.split('private function showLoginForm(',1)[0]
+        self.assertIn('id="mfa10_code" name="mfa10_code" type="text"', show)
+        match = re.search(
+            r"""\$setup !== null \? ' inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="([^"]+)"'\s*: ' autocomplete="one-time-code" maxlength="32"'""",
+            show)
+        self.assertIsNotNone(match, 'Motif de configuration absent ou format de récupération bridé')
+        pattern = match.group(1)
+        rendered = re.sub(r'\{\s*[.0-9A-Za-z_-]+\s*\}', '', pattern)
+        self.assertEqual(rendered, pattern, 'Motif altérable par le template ILIAS')
+        for value in ('123456','012345','000000'):
+            self.assertIsNotNone(re.fullmatch(rendered, value), value)
+        for value in ('','1','12345','1234567','12345a','１２３４５６','12345 ','123456\n'):
+            self.assertIsNone(re.fullmatch(rendered, value), repr(value))
+        # The 32-character recovery path is deliberately checked server-side
+        # under the same limiter rather than constrained by a six-digit HTML pattern.
+        self.assertIn('name="mfa10_step" value="verify"', show)
+        self.assertIn('name="mfa10_step" value="cancel" formnovalidate', show)
 
     def test_official_roundtrip_and_dynamic_guards(self):
         if not (ARGS.root or ARGS.reference_dir):
