@@ -46,26 +46,16 @@ if (!(new ReflectionClass(ilMultiFactorAuthConfigGUI::class))->isSubclassOf(ilPl
 }
 echo "OK : contrat complet ilAuthDefinition ; aucune méthode active.\n";
 
-// Regression: ILIAS HTML_Template_IT strips unknown brace placeholders,
-// including numeric quantifiers such as {6}. Test the actual source pattern
-// against the same placeholder shape and representative form values.
+// Since 0.6.1 enrollment and code verification belong to the native
+// login form, not the administrative configuration. The actual generated
+// login source is checked by tests/test-enrollment-recipe.py.
 $guiSource = file_get_contents(__DIR__ . '/../plugin/MultiFactorAuth/classes/class.ilMultiFactorAuthConfigGUI.php');
-if ($guiSource === false || preg_match('/ pattern="([^"]+)"/', $guiSource, $matches) !== 1) {
-    throw new RuntimeException('Motif HTML du code TOTP introuvable.');
+if ($guiSource === false) {
+    throw new RuntimeException('Source de configuration introuvable.');
 }
-$pattern = $matches[1];
-$rendered = preg_replace('/\{\s*[.0-9A-Za-z_-]+\s*\}/', '', $pattern);
-if ($rendered !== $pattern) {
-    throw new RuntimeException('Motif HTML TOTP altérable par le template ILIAS.');
-}
-foreach (['123456', '012345', '000000'] as $value) {
-    if (preg_match('~\A(?:' . $pattern . ')\z~', $value) !== 1) {
-        throw new RuntimeException('Motif HTML TOTP : six chiffres refusés.');
+foreach (['mfa_code', 'revealPending(', '->dataUri(', '->decrypt('] as $forbidden) {
+    if (str_contains($guiSource, $forbidden)) {
+        throw new RuntimeException('La configuration administrative ne doit pas recueillir de code ni afficher de secret.');
     }
 }
-foreach (['', '1', '12345', '1234567', '12345a', '１２３４５６', '12345 ', "123456\n"] as $value) {
-    if (preg_match('~\A(?:' . $pattern . ')\z~', $value) !== 0) {
-        throw new RuntimeException('Motif HTML TOTP : format incorrect accepté.');
-    }
-}
-echo "OK : motif HTML TOTP à six chiffres, compatible avec les placeholders ILIAS.\n";
+echo "OK : configuration administrative sans saisie de TOTP ni affichage de secret.\n";
