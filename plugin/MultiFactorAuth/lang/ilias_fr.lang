@@ -1,6 +1,6 @@
-status_title#:#MultiFactorAuth — 0.6.0-alpha2
+status_title#:#MultiFactorAuth — 0.6.1
 activation_blocked#:#Le mode AuthenticationHook reste inactif. Le raccord des politiques individuelles est géré séparément en maintenance.
-status_description#:#Sélectionnez un compte local de test pour gérer sa politique MFA individuelle. Réservé à la VM de qualification.
+status_description#:#Gérez les politiques MFA individuelles. Les utilisateurs configurent leur facteur eux-mêmes à la connexion.
 pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.
 pilot_unavailable#:#Pilote indisponible. Vérifiez la clé de chiffrement, les dépendances, les permissions et la mise à jour du plugin.
 pilot_schema_missing#:#La table de stockage est absente. Exécutez la mise à jour du plugin dans l’administration ILIAS.
@@ -52,12 +52,20 @@ policy_confirm#:#Je confirme cette modification de la politique préparatoire.
 policy_saved#:#Politique enregistrée. Elle ne modifie pas encore la connexion ILIAS.
 policy_change_rejected#:#Politique non modifiée : facteur confirmé requis, état modifié depuis l’affichage ou demande non valide. Rechargez la page.
 policy_reset_blocked#:#Retirez d’abord l’obligation MFA prévue avant de supprimer ce facteur.
-policy_live#:#Politiques MFA individuelles appliquées à la connexion. Les changements prennent effet lors de la prochaine vérification de session.
+policy_live#:#Raccord 0.6.1 appliqué : les politiques individuelles sont effectives lors de la connexion et de la reprise de session.
 policy_preparation#:#Cœur original : les politiques sont enregistrées mais ne sont pas appliquées à la connexion.
 policy_active_label#:#MFA obligatoire
 policy_rescue_label#:#Compte de secours exclu du raccord
-policy_factor_maintenance#:#L’enrôlement, le test et la suppression du facteur sont suspendus pendant ce pilote actif. Restaurez le cœur pour ces opérations.
+policy_factor_maintenance#:#Les utilisateurs s’enrôlent eux-mêmes à la connexion ; la réinitialisation est réservée à l’administrateur après vérification de l’identité.
 policy_confirm_live#:#Je confirme cette modification de la politique MFA. Elle peut invalider une session en cours.
 policy_enable_live#:#Rendre le MFA obligatoire
 policy_disable_live#:#Désactiver l’obligation MFA
 policy_saved_live#:#Politique enregistrée. Elle sera vérifiée à la prochaine requête ou connexion.
+policy_setup_pending#:#Enrôlement personnel autorisé. Le compte doit configurer son facteur à la prochaine connexion.
+policy_setup_missing#:#Facteur obligatoire manquant sans autorisation. La connexion est refusée ; vérifiez la cause avant de réautoriser.
+policy_self_enrollment#:#Le secret TOTP et les codes de récupération sont uniquement présentés à l’utilisateur concerné. Aucun administrateur ne les reçoit.
+policy_reset_warning#:#Cette action supprime le facteur et tous ses codes de récupération, révoque les preuves précédentes et impose un nouvel enrôlement. Vérifiez l’identité hors bande avant de continuer.
+policy_authorize_warning#:#Cette action impose le MFA et autorise un enrôlement après le mot de passe. Vérifiez l’identité du titulaire et la maîtrise de ses identifiants avant de continuer.
+policy_identity_confirm#:#Je confirme avoir vérifié l’identité du titulaire et autorisé cette opération.
+policy_reset_personal#:#Réinitialiser et imposer un nouvel enrôlement
+policy_authorize_personal#:#Imposer le MFA et autoriser l’enrôlement
