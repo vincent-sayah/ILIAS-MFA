@@ -1,6 +1,6 @@
-status_title#:#MultiFactorAuth — pilote TOTP 0.4.1
-activation_blocked#:#Pilote uniquement : aucune connexion ILIAS n’est protégée par ce facteur. Activation du plugin volontairement bloquée.
-status_description#:#Enrôlez et testez le facteur TOTP du compte local de qualification sélectionné en maintenance. Les méthodes de connexion ILIAS restent inchangées.
+status_title#:#MultiFactorAuth — pilote TOTP 0.5.0
+activation_blocked#:#Le mode AuthenticationHook reste inactif. Le raccord de connexion du compte pilote se gère exclusivement en maintenance.
+status_description#:#Enrôlez et testez le facteur du compte local de qualification. Le raccord de connexion est appliqué séparément en maintenance.
 pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.
 pilot_unavailable#:#Pilote indisponible. Vérifiez la clé de chiffrement, les dépendances, les permissions et la mise à jour du plugin.
 pilot_schema_missing#:#La table de stockage est absente. Exécutez la mise à jour du plugin dans l’administration ILIAS.
@@ -34,3 +34,4 @@ pilot_qr_confidential#:#Ne partagez ni le QR code ni une capture de cette page c
 core_restore_required#:#Le cœur ILIAS n’a pas pu être reconnu comme restauré. Exécutez la commande de maintenance restore du plugin, vérifiez son résultat, puis relancez la mise à jour ou la désinstallation.
 pilot_target_label#:#Compte local de qualification
 pilot_target_unavailable#:#Compte de qualification non disponible. Vérifiez le sélecteur de maintenance, l’identité, l’activation et le mode local ; aucun facteur administrateur ne sera modifié.
+login_maintenance_active#:#Transaction de raccord au cœur présente. L’enrôlement, la réinitialisation et la désinstallation sont suspendus jusqu’à la restauration vérifiée.
