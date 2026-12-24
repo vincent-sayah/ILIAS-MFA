@@ -1,6 +1,6 @@
-status_title#:#MultiFactorAuth — TOTP pilot 0.4.0
+status_title#:#MultiFactorAuth — TOTP pilot 0.4.1
 activation_blocked#:#Development pilot only: this factor protects no ILIAS logins. Plugin activation is intentionally blocked.
-status_description#:#Enroll and test a TOTP factor in your test administration session. Existing ILIAS login methods are unchanged.
+status_description#:#Enroll and test the TOTP factor for the local qualification account selected during maintenance. ILIAS login methods are unchanged.
 pilot_denied#:#This pilot is restricted to the signed-in system administrator.
 pilot_unavailable#:#Pilot unavailable. Check the encryption key, dependencies, permissions and plugin update.
 pilot_schema_missing#:#The storage table is missing. Update the plugin in ILIAS administration.
@@ -32,3 +32,5 @@ pilot_qr_unavailable#:#QR code unavailable. Use manual setup below.
 pilot_manual_toggle#:#I cannot scan the QR code: enter the key manually
 pilot_qr_confidential#:#Do not share the QR code or a screenshot of this page containing the secret.
 core_restore_required#:#The ILIAS core could not be verified as restored. Run the plugin maintenance restore command, verify the result, then retry update or uninstall.
+pilot_target_label#:#Local qualification account
+pilot_target_unavailable#:#Qualification account unavailable. Check the maintenance selector, account identity, activation and local authentication; no administrator factor will be changed.
