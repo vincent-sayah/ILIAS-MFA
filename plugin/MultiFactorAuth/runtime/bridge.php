@@ -24,8 +24,22 @@ use IliasMfa\TotpService;
 final class ilMfaLoginBridge
 {
     public const PROOF = 'mfa10_login_proof';
+    // ilObjUser::read() constructs passwd_type in memory. In ILIAS 10.2,
+    // the persistent password metadata is passwd_enc_type and passwd_salt.
+    public const ACCOUNT_SQL = 'SELECT login, passwd, passwd_enc_type, passwd_salt, active, auth_mode FROM usr_data WHERE usr_id = %s';
     private static ?object $standard = null;
     private static ?LoginContext $grant = null;
+
+    /** Fixed diagnostic codes only. No account data, exception message,
+     *  session identifier, key, password, TOTP or SQL result in logs. */
+    private static function diagnostic(string $event): void
+    {
+        try {
+            error_log('[ILIAS MFA 0.5.0-r1] ' . $event);
+        } catch (Throwable $e) {
+            // Diagnostics must not change the result of authentication.
+        }
+    }
 
     private static function db(): ilDBInterface
     {
@@ -59,27 +73,44 @@ final class ilMfaLoginBridge
     private static function context(int $uid, string $epoch, ?string $passwordDigest = null): LoginContext
     {
         if (!defined('CLIENT_ID') || session_status() !== PHP_SESSION_ACTIVE) {
+            self::diagnostic('context_session_unavailable');
             throw new RuntimeException('MFA session unavailable.');
         }
         $db = self::db();
-        $row = $db->fetchAssoc($db->queryF(
-            'SELECT login, passwd, passwd_type, active, auth_mode FROM usr_data WHERE usr_id = %s',
-            ['integer'], [$uid]
-        ));
-        $factor = (new ilMfa10FactorStore($db))->find($uid);
-        if (!is_array($row) || (int) $row['active'] !== 1 || !is_string($row['passwd'])
-            || !in_array($row['auth_mode'], ['default','local'], true)
-            || (int) ilAuthUtils::_getAuthMode($row['auth_mode']) !== ilAuthUtils::AUTH_LOCAL
-            || $factor === null) {
+        try {
+            $row = $db->fetchAssoc($db->queryF(self::ACCOUNT_SQL, ['integer'], [$uid]));
+        } catch (Throwable $e) {
+            self::diagnostic('context_account_query_failed');
+            throw new RuntimeException('MFA account unavailable.');
+        }
+        if (!is_array($row) || (int) ($row['active'] ?? 0) !== 1
+            || !is_string($row['login'] ?? null) || !is_string($row['passwd'] ?? null)
+            || $row['passwd'] === '' || !array_key_exists('passwd_enc_type', $row)
+            || !array_key_exists('passwd_salt', $row)
+            || !in_array($row['auth_mode'] ?? null, ['default','local'], true)
+            || (int) ilAuthUtils::_getAuthMode($row['auth_mode']) !== ilAuthUtils::AUTH_LOCAL) {
+            self::diagnostic('context_account_ineligible');
             throw new RuntimeException('MFA account unavailable.');
         }
         if ($passwordDigest !== null && !hash_equals($passwordDigest, hash('sha256', $row['passwd']))) {
+            self::diagnostic('context_password_revision_changed');
             throw new RuntimeException('MFA account changed.');
+        }
+        try {
+            $factor = (new ilMfa10FactorStore($db))->find($uid);
+        } catch (Throwable $e) {
+            self::diagnostic('context_factor_query_failed');
+            throw new RuntimeException('MFA factor unavailable.');
+        }
+        if ($factor === null) {
+            self::diagnostic('context_factor_missing');
+            throw new RuntimeException('MFA factor unavailable.');
         }
         // No password hash or secret is stored in the challenge. Factor
         // replacement invalidates pending challenges and previously issued proofs.
         $revision = hash_hmac('sha256', json_encode([
-            $uid, $row['login'], $row['passwd'], $row['passwd_type'], $row['active'], $row['auth_mode'],
+            $uid, $row['login'], $row['passwd'], $row['passwd_enc_type'], $row['passwd_salt'],
+            $row['active'], $row['auth_mode'],
             $factor['ciphertext'], $factor['enrolled_at'],
         ], JSON_THROW_ON_ERROR), hash_hkdf('sha256', self::key(), 32, 'ILIAS-MFA/account-revision/v1'));
         return new LoginContext((string) CLIENT_ID, $uid, session_id(), $revision, $epoch);
@@ -125,23 +156,39 @@ final class ilMfaLoginBridge
 
     public static function begin(object $frontend, ilAuthSession $session, int $uid, string $epoch, ?string $passwordDigest): bool
     {
-        if (self::$standard !== $frontend || $passwordDigest === null
-            || $session->getUserId() !== (int) ANONYMOUS_USER_ID) {
+        if (self::$standard !== $frontend) {
+            self::diagnostic('begin_not_standard');
             return false;
         }
+        if ($passwordDigest === null) {
+            self::diagnostic('begin_password_evidence_missing');
+            return false;
+        }
+        if ($session->getUserId() !== (int) ANONYMOUS_USER_ID) {
+            self::diagnostic('begin_session_not_anonymous');
+            return false;
+        }
+        $stage = 'begin_context';
         try {
             self::context($uid, $epoch, $passwordDigest);
             $oldId = session_id();
+            $stage = 'begin_cancel_previous';
             self::store()->cancel($uid, $oldId);
+            $stage = 'begin_regenerate_session';
             $session->regenerateId();
             if ($oldId === session_id()) {
+                self::diagnostic('begin_session_not_regenerated');
                 return false;
             }
+            $stage = 'begin_context_after_regeneration';
             $ctx = self::context($uid, $epoch, $passwordDigest);
+            $stage = 'begin_store_challenge';
             self::store()->start($ctx, self::engine()->begin($ctx, time()));
             ilSession::set('mfa10_pending', true);
+            self::diagnostic('challenge_started');
             return true;
         } catch (Throwable $e) {
+            self::diagnostic($stage . '_failed');
             return false;
         }
     }
@@ -154,6 +201,7 @@ final class ilMfaLoginBridge
             return $row !== null && self::engine()->isPending($row['state'], $ctx, time())
                 ? $row['state']['csrf'] : null;
         } catch (Throwable $e) {
+            self::diagnostic('token_read_failed');
             return null;
         }
     }
@@ -186,6 +234,7 @@ final class ilMfaLoginBridge
             self::$grant = $ctx;
             return true;
         } catch (Throwable $e) {
+            self::diagnostic('submit_failed');
             return false;
         }
     }
