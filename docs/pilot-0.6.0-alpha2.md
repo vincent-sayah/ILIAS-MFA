@@ -176,3 +176,6 @@ désinstallation dans l'administration ILIAS. Le gestionnaire appartient
 au plugin ; il est exécuté par root, et non par PHP-FPM. Cette opération
 restaure les fichiers sauvegardés, sans toucher au reste du cœur ni aux
 données ILIAS.
+
+Les onze tests fonctionnels multi-utilisateurs ont été déclarés OK par l’opérateur.
+Suite : [0.6.1](pilot-0.6.1.md).
