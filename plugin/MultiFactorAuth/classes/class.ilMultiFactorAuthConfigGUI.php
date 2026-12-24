@@ -43,6 +43,14 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             return;
         }
 
+        $entries = @scandir(dirname(__DIR__, 9));
+        if ($entries === false || in_array('.mfa-core-patch', $entries, true)
+            || in_array('.mfa-login-runtime', $entries, true)) {
+            $DIC['tpl']->setContent('<h2>' . $text('status_title') . '</h2>'
+                . '<div class="alert alert-warning">' . $text('login_maintenance_active') . '</div>');
+            return;
+        }
+
         // The pilot intentionally uses the authenticated administration page;
         // it does not mark the login as MFA-verified. Do not cache a response
         // which displays an enrollment secret.
