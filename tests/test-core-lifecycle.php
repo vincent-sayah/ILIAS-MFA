@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    exit(2);
+}
+
+// Minimal stand-in for the ILIAS lifecycle. The actual plugin class is copied
+// to the same relative directory layout in a disposable tree.
+class ilAuthPlugin
+{
+    protected function txt(string $key): string
+    {
+        return $key;
+    }
+
+    public function testUpdate(): bool
+    {
+        return $this->beforeUpdate();
+    }
+
+    public function testUninstall(): bool
+    {
+        return $this->beforeUninstall();
+    }
+}
+
+$root = sys_get_temp_dir() . '/ilias-mfa-lifecycle-' . bin2hex(random_bytes(12));
+if (!mkdir($root, 0700)) {
+    throw new RuntimeException('Cannot create disposable fixture.');
+}
+try {
+    $classes = $root . '/public/Customizing/global/plugins/Services/Authentication/AuthenticationHook/MultiFactorAuth/classes';
+    $provider = $root . '/components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php';
+    mkdir($classes, 0755, true);
+    mkdir(dirname($provider), 0755, true);
+    $class = 'class.ilMultiFactorAuthPlugin.php';
+    copy(__DIR__ . '/../plugin/MultiFactorAuth/classes/' . $class, $classes . '/' . $class);
+    file_put_contents($provider, "<?php\n// disposable original\n");
+    require $classes . '/' . $class;
+    $plugin = new ilMultiFactorAuthPlugin();
+
+    $verify = static function (bool $blocked) use ($plugin): void {
+        foreach (['testUpdate', 'testUninstall'] as $method) {
+            $result = null;
+            try {
+                $result = $plugin->$method();
+            } catch (RuntimeException $exception) {
+                if (!$blocked || $exception->getMessage() !== 'core_restore_required') {
+                    throw $exception;
+                }
+            }
+            if ($blocked ? $result !== null : $result !== true) {
+                throw new RuntimeException('Lifecycle guard failed: ' . $method);
+            }
+        }
+    };
+    $verify(false);
+    mkdir($root . '/.mfa-core-patch', 0700);
+    $verify(true);
+    rmdir($root . '/.mfa-core-patch');
+    file_put_contents($provider, "<?php\n/* MultiFactorAuth 0.4.0: reversible maintenance probe; no authentication effect. */\n");
+    $verify(true);
+    unlink($provider);
+    $verify(true);
+    file_put_contents($provider, "<?php\n// restored\n");
+    $verify(false);
+    echo "OK : hooks de mise à jour et désinstallation (transaction, marqueur orphelin, fichier absent, restauration).\n";
+} finally {
+    $files = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($files as $file) {
+        $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+    }
+    rmdir($root);
+}
