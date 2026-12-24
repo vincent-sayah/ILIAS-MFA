@@ -38,6 +38,15 @@ try {
     $class = 'class.ilMultiFactorAuthPlugin.php';
     copy(__DIR__ . '/../plugin/MultiFactorAuth/classes/' . $class, $classes . '/' . $class);
     file_put_contents($provider, "<?php\n// disposable original\n");
+    $extra = [
+        $root . '/components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontend.php',
+        $root . '/components/ILIAS/Authentication/classes/class.ilAuthSession.php',
+        $root . '/components/ILIAS/Init/classes/class.ilStartUpGUI.php',
+    ];
+    foreach ($extra as $file) {
+        if (!is_dir(dirname($file))) { mkdir(dirname($file), 0755, true); }
+        file_put_contents($file, "<?php\n// disposable original\n");
+    }
     require $classes . '/' . $class;
     $plugin = new ilMultiFactorAuthPlugin();
 
@@ -65,6 +74,16 @@ try {
     unlink($provider);
     $verify(true);
     file_put_contents($provider, "<?php\n// restored\n");
+    $verify(false);
+    foreach (array_merge([$provider], $extra) as $file) {
+        file_put_contents($file, "<?php\n/* MultiFactorAuth 0.5.0: scoped login qualification */\n");
+        $verify(true);
+        file_put_contents($file, "<?php\n// restored\n");
+        $verify(false);
+    }
+    mkdir($root . '/.mfa-login-runtime', 0755);
+    $verify(true);
+    rmdir($root . '/.mfa-login-runtime');
     $verify(false);
     echo "OK : hooks de mise à jour et désinstallation (transaction, marqueur orphelin, fichier absent, restauration).\n";
 } finally {
