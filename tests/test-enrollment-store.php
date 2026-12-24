@@ -13,36 +13,58 @@ use IliasMfa\RecoveryCodes;
 use IliasMfa\EnrollmentStore;
 
 interface ilDBInterface {
+    public function query(string $sql);
+    public function manipulate(string $sql): int;
     public function queryF(string $sql,array $types,array $values);
     public function fetchAssoc($statement): ?array;
     public function manipulateF(string $sql,array $types,array $values): int;
     public function supportsTransactions(): bool;
-    public function beginTransaction(): bool;
-    public function rollback(): bool;
-    public function commit(): bool;
 }
 
 /** Synthetic transaction adapter; SQL execution on real MariaDB is separate. */
-final class EnrollmentFixture implements ilDBInterface {
+class EnrollmentFixture implements ilDBInterface {
     public array $policy = [];
     public array $factor = [];
     public array $challenge = [];
     public bool $failWrite = false;
     public bool $transaction = true;
+    public bool $autocommit = true;
+    public int $innodb = 4;
+    public bool $failCommit = false;
+    public array $commands = [];
     private ?array $before = null;
-    public function supportsTransactions(): bool { return $this->transaction; }
-    public function beginTransaction(): bool {
-        if ($this->before !== null) return false;
-        $this->before = [$this->policy,$this->factor,$this->challenge];
-        return true;
+    // Both official v10.2 non-Galera PDO drivers return false.
+    public function supportsTransactions(): bool { return false; }
+    public function query(string $sql) {
+        if ($sql === 'SELECT @@session.autocommit AS mfa_autocommit, @@session.in_transaction AS mfa_in_transaction') {
+            return ['mfa_autocommit'=>(string)(int)$this->autocommit,
+                'mfa_in_transaction'=>(string)(int)($this->before !== null)];
+        }
+        if ($sql === "SELECT COUNT(*) AS mfa_innodb FROM information_schema.TABLES"
+            . " WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' AND ENGINE='InnoDB'"
+            . " AND TABLE_NAME IN ('usr_data','" . EnrollmentStore::POLICY . "','" . EnrollmentStore::FACTOR . "','" . EnrollmentStore::CHALLENGE . "')") {
+            return ['mfa_innodb'=>(string)$this->innodb];
+        }
+        throw new RuntimeException('Unexpected fixture query.');
     }
-    public function rollback(): bool {
-        if ($this->before === null) return false;
-        [$this->policy,$this->factor,$this->challenge] = $this->before;
-        $this->before = null;
-        return true;
+    public function manipulate(string $sql): int {
+        $this->commands[]=$sql;
+        if ($sql === 'START TRANSACTION READ WRITE') {
+            if (!$this->transaction || $this->before !== null) throw new RuntimeException('Fixture start unavailable.');
+            $this->before=[$this->policy,$this->factor,$this->challenge];
+        } elseif ($sql === 'ROLLBACK AND NO CHAIN NO RELEASE') {
+            if ($this->before !== null) {
+                [$this->policy,$this->factor,$this->challenge]=$this->before;
+                $this->before=null;
+            }
+        } elseif ($sql === 'COMMIT AND NO CHAIN NO RELEASE') {
+            if ($this->failCommit || $this->before === null) throw new RuntimeException('Fixture commit unavailable.');
+            $this->before=null;
+        } else {
+            throw new RuntimeException('Unexpected transaction SQL.');
+        }
+        return 0;
     }
-    public function commit(): bool { $this->before = null; return true; }
     public function queryF(string $sql,array $types,array $values) {
         if ($types !== ['integer'] || count($values)!==1) throw new RuntimeException('Unexpected fixture query.');
         $uid = $values[0];
@@ -97,12 +119,19 @@ final class EnrollmentFixture implements ilDBInterface {
         throw new RuntimeException('Unexpected fixture write.');
     }
 }
+// Exact concrete adapter name in an isolated CLI test, not the native ILIAS autoloader.
+final class ilDBPdoMySQLInnoDB extends EnrollmentFixture {}
 function checkEnrollment(bool $ok,string $label): void {
     if (!$ok) throw new RuntimeException('FAIL: '.$label);
     echo "OK 0.6.1 : ".$label."\n";
 }
-$db=new EnrollmentFixture();
+$db=new ilDBPdoMySQLInnoDB();
 $m=new EnrollmentStore($db);
+checkEnrollment(!$db->supportsTransactions(),'pilote InnoDB ILIAS annonce transactions indisponibles');
+$other=new ilDBPdoMySQLInnoDB();
+checkEnrollment((new EnrollmentStore($other))->change(101,99,'authorize',null,1000)
+    && $other->commands===['START TRANSACTION READ WRITE','COMMIT AND NO CHAIN NO RELEASE'],
+    'pilote InnoDB simulé : transaction SQL explicite');
 $codes=new RecoveryCodes(random_bytes(32));
 $created=$codes->generate('fixture',101,'ciphertext-fixture');
 checkEnrollment(count($created['codes'])===8 && RecoveryCodes::validHashes($created['hashes']),'huit codes distincts');
@@ -144,7 +173,30 @@ checkEnrollment(!$m->recover('fixture',101,$created['codes'][1],$codes),'ancien 
 checkEnrollment($m->change(101,99,'disable',$p3['revision'],1005) && !$m->policy(101)['setup'],'désactivation révoque autorisation');
 $db->transaction=false;
 try { $m->change(102,99,'authorize',null,1006); throw new LogicException('transaction unavailable accepted'); }
-catch (RuntimeException $e) { checkEnrollment($e->getMessage()==='MFA transaction unavailable.','absence transaction refusée'); }
+catch (RuntimeException $e) { checkEnrollment($e->getMessage()==='Fixture start unavailable.' && !isset($db->policy[102]),'absence transaction refusée'); }
+$db->transaction=true;
+$db->autocommit=false;
+$before=$db->commands;
+try { $m->change(102,99,'authorize',null,1006); throw new LogicException('autocommit off accepted'); }
+catch (RuntimeException $e) { checkEnrollment($db->commands===$before && !isset($db->policy[102]),'autocommit désactivé : refus avant START'); }
+$db->autocommit=true;
+$db->innodb=3;
+try { $m->change(102,99,'authorize',null,1006); throw new LogicException('non-InnoDB accepted'); }
+catch (RuntimeException $e) { checkEnrollment($db->commands===$before && !isset($db->policy[102]),'moteur non InnoDB : refus avant START'); }
+$db->innodb=4;
+$db->manipulate('START TRANSACTION READ WRITE');
+$before=$db->commands;
+try { $m->change(102,99,'authorize',null,1006); throw new LogicException('nested transaction accepted'); }
+catch (RuntimeException $e) { checkEnrollment($db->commands===$before && !isset($db->policy[102]),'transaction externe ni validée ni annulée'); }
+$db->manipulate('ROLLBACK AND NO CHAIN NO RELEASE');
+$db->failCommit=true;
+try { $m->change(102,99,'authorize',null,1006); throw new LogicException('failed commit accepted'); }
+catch (RuntimeException $e) { checkEnrollment($e->getMessage()==='Fixture commit unavailable.' && !isset($db->policy[102]),'échec COMMIT : rollback sans succès'); }
+$db->failCommit=false;
+checkEnrollment($m->change(102,99,'authorize',null,1006),'nouvelle transaction après rollback');
+$unqualified=new EnrollmentFixture();
+try { (new EnrollmentStore($unqualified))->change(102,99,'authorize',null,1006); throw new LogicException('unknown driver accepted'); }
+catch (RuntimeException $e) { checkEnrollment($unqualified->commands===[],'adaptateur non qualifié refusé'); }
 $limiter = new class implements \IliasMfa\LoginAttemptLimiter {
     public int $calls=0;
     public function reserve(string $client,int $userId,int $now): bool { return ++$this->calls <= 5; }
