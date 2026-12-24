@@ -48,6 +48,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
 - [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)
+- [Préparation 0.5.0 : moteur du défi et preuve de session (non raccordés)](docs/login-challenge-0.5.0.md)
 - [Pilote 0.4.0 : gestionnaire de correctifs réversibles et qualification](docs/pilot-0.4.0.md)
 - [Pilote 0.3.0 : QR code local, mise à jour et tests](docs/pilot-0.3.0.md)
 - [Historique du pilote 0.2.1](docs/pilot-0.2.0.md)
