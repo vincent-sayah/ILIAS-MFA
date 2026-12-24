@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 0.4.1: no authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 0.5.0: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -89,12 +89,22 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
         // plugins/global/Customizing/public -> ILIAS installation root.
         $root = dirname(__DIR__, 9);
         $entries = @scandir($root);
-        $source = @file_get_contents($root .
-            '/components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php');
-        if ($entries === false || $source === false
-            || in_array('.mfa-core-patch', $entries, true)
-            || str_contains($source, 'MultiFactorAuth 0.4.0: reversible maintenance probe; no authentication effect.')) {
+        $paths = [
+            '/components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php',
+            '/components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontend.php',
+            '/components/ILIAS/Authentication/classes/class.ilAuthSession.php',
+            '/components/ILIAS/Init/classes/class.ilStartUpGUI.php',
+        ];
+        if ($entries === false || in_array('.mfa-core-patch', $entries, true)
+            || in_array('.mfa-login-runtime', $entries, true)) {
             throw new RuntimeException($this->txt('core_restore_required'));
+        }
+        foreach ($paths as $path) {
+            $source = @file_get_contents($root . $path);
+            if ($source === false || str_contains($source, 'MultiFactorAuth 0.4.0: reversible maintenance probe')
+                || str_contains($source, 'MultiFactorAuth 0.5.0: scoped login qualification')) {
+                throw new RuntimeException($this->txt('core_restore_required'));
+            }
         }
     }
 
