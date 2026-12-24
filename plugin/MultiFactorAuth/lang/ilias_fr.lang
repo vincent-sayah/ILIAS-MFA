@@ -1,6 +1,6 @@
-status_title#:#MultiFactorAuth — pilote TOTP 0.5.0
-activation_blocked#:#Le mode AuthenticationHook reste inactif. Le raccord de connexion du compte pilote se gère exclusivement en maintenance.
-status_description#:#Enrôlez et testez le facteur du compte local de qualification. Le raccord de connexion est appliqué séparément en maintenance.
+status_title#:#MultiFactorAuth — 0.6.0-alpha1
+activation_blocked#:#Préparation uniquement : les politiques individuelles enregistrées ne sont pas encore appliquées à la connexion. Le raccord 0.5.0 reste limité à son compte pilote.
+status_description#:#Sélectionnez un compte local de test, enrôlez son facteur TOTP et préparez sa politique MFA individuelle. Réservé à la VM de qualification.
 pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.
 pilot_unavailable#:#Pilote indisponible. Vérifiez la clé de chiffrement, les dépendances, les permissions et la mise à jour du plugin.
 pilot_schema_missing#:#La table de stockage est absente. Exécutez la mise à jour du plugin dans l’administration ILIAS.
@@ -24,7 +24,7 @@ pilot_confirm_button#:#Confirmer l’enrôlement
 pilot_cancel_button#:#Annuler l’enrôlement
 pilot_verify_button#:#Vérifier le code de test
 pilot_reset_button#:#Supprimer le facteur de test
-pilot_reset_confirm#:#Je confirme la suppression de mon facteur de test.
+pilot_reset_confirm#:#Je confirme la suppression du facteur du compte sélectionné.
 pilot_code_label#:#Code TOTP à six chiffres
 pilot_qr_instructions#:#Dans votre application Authenticator, ajoutez un compte en scannant ce QR code. Saisissez ensuite le code à six chiffres dans le formulaire.
 pilot_qr_alt#:#QR code de configuration TOTP. Une alternative par saisie manuelle est disponible ci-dessous.
@@ -32,6 +32,23 @@ pilot_qr_unavailable#:#QR code indisponible. Utilisez la saisie manuelle ci-dess
 pilot_manual_toggle#:#Je ne peux pas scanner le QR code : saisir la clé manuellement
 pilot_qr_confidential#:#Ne partagez ni le QR code ni une capture de cette page contenant le secret.
 core_restore_required#:#Le cœur ILIAS n’a pas pu être reconnu comme restauré. Exécutez la commande de maintenance restore du plugin, vérifiez son résultat, puis relancez la mise à jour ou la désinstallation.
-pilot_target_label#:#Compte local de qualification
-pilot_target_unavailable#:#Compte de qualification non disponible. Vérifiez le sélecteur de maintenance, l’identité, l’activation et le mode local ; aucun facteur administrateur ne sera modifié.
+pilot_target_label#:#Compte sélectionné
+pilot_target_unavailable#:#Compte introuvable ou non éligible : seuls les comptes locaux actifs non administrateurs sont autorisés.
 login_maintenance_active#:#Transaction de raccord au cœur présente. L’enrôlement, la réinitialisation et la désinstallation sont suspendus jusqu’à la restauration vérifiée.
+policy_users#:#Gestion des utilisateurs
+policy_login_label#:#Identifiant ILIAS
+policy_select#:#Sélectionner le compte
+policy_choose_account#:#Sélectionnez un compte local de test pour gérer son facteur et sa politique.
+policy_overview#:#Comptes disposant d’un facteur ou d’une politique
+policy_overview_limit#:#50 premiers comptes au maximum. La sélection par identifiant permet de retrouver un autre compte.
+policy_empty#:#Aucun compte enregistré.
+policy_factor_label#:#Facteur enrôlé
+policy_planned_label#:#MFA prévu (non appliqué)
+policy_yes#:#Oui
+policy_no#:#Non
+policy_enable#:#Prévoir le MFA obligatoire
+policy_disable#:#Retirer l’obligation prévue
+policy_confirm#:#Je confirme cette modification de la politique préparatoire.
+policy_saved#:#Politique enregistrée. Elle ne modifie pas encore la connexion ILIAS.
+policy_change_rejected#:#Politique non modifiée : facteur confirmé requis, état modifié depuis l’affichage ou demande non valide. Rechargez la page.
+policy_reset_blocked#:#Retirez d’abord l’obligation MFA prévue avant de supprimer ce facteur.
