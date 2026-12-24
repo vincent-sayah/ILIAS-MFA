@@ -11,8 +11,8 @@ def read(path):
 class PolicyStructureTest(unittest.TestCase):
     def test_schema_is_additive(self):
         migration = read("plugin/MultiFactorAuth/sql/dbupdate.php")
-        self.assertEqual(re.findall(r"<#(\d+)>", migration), ["1", "2", "3", "4"])
-        step = migration.split("<#4>")[1]
+        self.assertEqual(re.findall(r"<#(\d+)>", migration), ["1", "2", "3", "4", "5", "6"])
+        step = migration.split("<#4>")[1].split("<#5>")[0]
         self.assertIn("CREATE TABLE IF NOT EXISTS auth_authhk_mfa10_policy", step)
         self.assertIn("PRIMARY KEY (usr_id)", step)
         self.assertIn("revision CHAR(64)", step)
@@ -20,7 +20,7 @@ class PolicyStructureTest(unittest.TestCase):
 
     def test_deploy_and_schema_guard(self):
         deploy = read("tools/deploy-dev-plugin.sh")
-        self.assertIn("SqlUserPolicyStore}.php", deploy)
+        self.assertIn("SqlUserPolicyStore,EnrollmentStore,RecoveryCodes}.php", deploy)
         self.assertIn('tests/test-user-policy.php', deploy)
         gui = read("plugin/MultiFactorAuth/classes/class.ilMultiFactorAuthConfigGUI.php")
         self.assertIn("tableExists(\\IliasMfa\\SqlUserPolicyStore::TABLE)", gui)
