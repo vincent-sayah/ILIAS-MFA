@@ -88,6 +88,40 @@ try {
     $verify(true);
     rmdir($root . '/.mfa-login-runtime');
     $verify(false);
+    if ($plugin->configurationState() !== ['active' => false, 'rescue' => 0, 'epoch' => 'original']) {
+        throw new RuntimeException('Invalid original configuration state.');
+    }
+    foreach (array_merge([$provider], $extra) as $file) {
+        file_put_contents($file, "<?php\n/* MultiFactorAuth 0.6.0-alpha2: individual policy qualification */\n");
+        $verify(true);
+    }
+    if (fileowner($root) === 0) {
+        mkdir($root . '/.mfa-core-patch', 0700);
+        mkdir($root . '/.mfa-login-runtime', 0755);
+        $bridge = $root . '/.mfa-login-runtime/bridge.php';
+        file_put_contents($bridge, "<?php\n// fixture\n");
+        $hashes = [];
+        foreach (array_merge([$provider], $extra) as $file) {
+            chmod($file, 0644);
+            $hashes[substr($file, strlen($root) + 1)] = hash_file('sha256', $file);
+        }
+        $epoch = str_repeat('a',64);
+        $mode = $root . '/.mfa-login-runtime/policy-mode.json';
+        file_put_contents($mode, json_encode(['schema'=>1,'rescue_user_id'=>99,'epoch'=>$epoch,
+            'patched'=>$hashes,'bridge_sha256'=>hash_file('sha256',$bridge)], JSON_THROW_ON_ERROR));
+        chmod($mode,0644);
+        chmod($bridge,0644);
+        if ($plugin->configurationState() !== ['active'=>true,'rescue'=>99,'epoch'=>$epoch]) {
+            throw new RuntimeException('Verified configuration state refused.');
+        }
+        file_put_contents($provider, "// changed\n", FILE_APPEND);
+        try {
+            $plugin->configurationState();
+            throw new LogicException('Tampered core accepted.');
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() !== 'core_restore_required') throw $exception;
+        }
+    }
     echo "OK : hooks de mise à jour et désinstallation (transaction, marqueur orphelin, fichier absent, restauration).\n";
 } finally {
     $files = new RecursiveIteratorIterator(
