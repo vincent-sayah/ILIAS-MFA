@@ -2,21 +2,17 @@
 
 declare(strict_types=1);
 
-use IliasMfa\PilotEnrollment;
+use IliasMfa\EnrollmentStore;
 use IliasMfa\PilotTarget;
-use IliasMfa\ProvisioningQr;
-use IliasMfa\SecretCipher;
-use IliasMfa\TotpService;
 
 /**
  * @ilCtrl_IsCalledBy ilMultiFactorAuthConfigGUI: ilObjComponentSettingsGUI
  */
 final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
 {
-    private const SESSION_KEY = 'ilias_mfa10_target_enrollment';
+    private const SESSION_KEY = 'ilias_mfa61_admin_policy';
     private const SELECTOR_KEY = 'ilias_mfa10_admin_selector_v060';
     private const TARGET_FILE = '/etc/ilias-mfa/pilot-user';
-    private const KEY_FILE = '/etc/ilias-mfa/master.key';
 
     public function performCommand(string $cmd): void
     {
@@ -61,9 +57,8 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             $content .= '<p>' . $text('policy_rescue_label') . ' : ID ' . $rescue . '</p>';
         }
 
-        // The pilot intentionally uses the authenticated administration page;
-        // it does not mark the login as MFA-verified. Do not cache a response
-        // which displays an enrollment secret.
+        // This admin interface never displays a TOTP secret or recovery code.
+        // Do not cache account/policy administration responses.
         if (headers_sent()) {
             $DIC['tpl']->setContent($content . '<p>' . $text('pilot_unavailable') . '</p>');
             return;
@@ -76,8 +71,8 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             $content .= '<div class="alert alert-warning">' . $text('pilot_http_warning') . '</div>';
         }
 
-        // A verified policy deployment permits live policy changes.
-        // Enrollment, verification and reset stay in original-core mode.
+        // A verified policy deployment permits live policy changes and reset.
+        // User enrollment and verification take place exclusively at login.
         $root = dirname(__DIR__);
         $instance = (string) CLIENT_ID;
         $selectionPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
@@ -95,7 +90,10 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
                 return;
             }
             $admin = new ilMfa10PolicyAdmin($db);
-            $policies = $admin->store();
+            if (!class_exists(EnrollmentStore::class, false)) {
+                require_once $root . '/src/EnrollmentStore.php';
+            }
+            $policies = new EnrollmentStore($db);
             $selected = ilSession::get(self::SELECTOR_KEY);
             if (!is_array($selected) || ($selected['operator_id'] ?? null) !== $operatorId
                 || ($selected['client'] ?? null) !== $instance
@@ -168,206 +166,60 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             || ($state['instance'] ?? null) !== $instance
             || ($state['epoch'] ?? null) !== $epoch
             || !is_string($state['csrf'] ?? null)) {
-            $state = [
-                'operator_id' => $operatorId,
-                'user_id' => $userId,
-                'target_login' => $targetLogin,
-                'instance' => $instance,
-                'epoch' => $epoch,
-                'csrf' => bin2hex(random_bytes(32)),
-                'pending' => [],
-                'verify_count' => 0,
-                'verify_until' => 0,
-            ];
+            $state = ['operator_id'=>$operatorId,'user_id'=>$userId,'target_login'=>$targetLogin,
+                'instance'=>$instance,'epoch'=>$epoch,'csrf'=>bin2hex(random_bytes(32))];
         }
-
         try {
-            if (!$DIC->database()->tableExists(ilMfa10FactorStore::TABLE)) {
-                $DIC['tpl']->setContent($content . '<p>' . $text('pilot_schema_missing') . '</p>');
-                return;
-            }
             $store = new ilMfa10FactorStore($DIC->database());
-            $policy = $policies->find($userId);
-            $pilot = null;
-            $totp = null;
-            if (!$active) {
-                require_once $root . '/vendor/mfa-otp-bootstrap.php';
-                $key = $this->loadKey();
-                $totp = new TotpService();
-                $pilot = new PilotEnrollment($totp, new SecretCipher($key), $store);
-                unset($key);
-            }
-            if ($pilot === null || !is_array($state['pending'] ?? null)
-                || !$pilot->isPendingValid($state['pending'], $instance, $userId, $now)) {
-                $state['pending'] = [];
-            }
-            $message = '';
-            $success = false;
+            $policy = $policies->policy($userId);
             if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$selectionPost) {
                 $token = $_POST['mfa_csrf'] ?? null;
                 $action = $_POST['mfa_action'] ?? null;
-                $code = $_POST['mfa_code'] ?? '';
-                if (!is_string($token) || !hash_equals($state['csrf'], $token)
-                    || !is_string($action) || !is_string($code)) {
-                    $message = 'pilot_bad_request';
-                } else {
-                    // Invalidate the form token on every legitimate submission.
+                $revision = $_POST['mfa_revision'] ?? null;
+                $success = false;
+                if (is_string($token) && hash_equals($state['csrf'], $token)) {
                     $state['csrf'] = bin2hex(random_bytes(32));
-                    if ($active && !in_array($action, ['policy_enable', 'policy_disable'], true)) {
-                        $message = 'policy_factor_maintenance';
-                    } else {
-                    switch ($action) {
-                        case 'begin':
-                            if ($store->find($userId) !== null || $state['pending'] !== []) {
-                                $message = 'pilot_bad_request';
-                                break;
-                            }
-                            $state['pending'] = $pilot->begin($instance, $userId, $now);
-                            break;
-                        case 'cancel':
-                            $state['pending'] = [];
-                            $message = 'pilot_cancelled';
-                            $success = true;
-                            break;
-                        case 'confirm':
-                            if ($pilot->confirm($state['pending'], $instance, $userId, $code, $now)) {
-                                $message = 'pilot_confirmed';
-                                $success = true;
-                            } else {
-                                $message = 'pilot_invalid_code';
-                            }
-                            break;
-                        case 'verify':
-                            // Pilot-only rate limiting in the current admin session.
-                            // The login flow will require persistent throttling.
-                            if ($now >= (int) ($state['verify_until'] ?? 0)) {
-                                $state['verify_until'] = $now + 300;
-                                $state['verify_count'] = 0;
-                            }
-                            if ((int) $state['verify_count'] >= 5) {
-                                $message = 'pilot_rate_limited';
-                                break;
-                            }
-                            $state['verify_count']++;
-                            $success = $pilot->verify($instance, $userId, $code, $now);
-                            $message = $success ? 'pilot_verified' : 'pilot_invalid_code';
-                            if ($success) {
-                                $state['verify_count'] = 0;
-                            }
-                            break;
-                        case 'policy_enable':
-                        case 'policy_disable':
-                            $revision = $_POST['mfa_revision'] ?? null;
-                            if (!is_string($revision) || ($_POST['mfa_policy_confirm'] ?? null) !== 'yes') {
-                                $message = 'policy_change_rejected';
-                                break;
-                            }
-                            if ($action === 'policy_enable') {
-                                // A confirmed factor must still be decryptable
-                                // with the current deployment key. Disable must
-                                // remain possible when that key is unavailable.
-                                $factor = $store->find($userId);
-                                if ($factor === null) {
-                                    $message = 'policy_change_rejected';
-                                    break;
-                                }
-                                $key = $this->loadKey();
-                                $secret = (new SecretCipher($key))->decrypt($factor['ciphertext'], $instance, $userId);
-                                sodium_memzero($secret);
-                                unset($key, $factor);
-                            }
-                            if (!$policies->change($userId, $operatorId, $action === 'policy_enable',
-                                    $revision === '' ? null : $revision, $now)) {
-                                $message = 'policy_change_rejected';
-                                break;
-                            }
-                            $success = true;
-                            $message = $active ? 'policy_saved_live' : 'policy_saved';
-                            break;
-                        case 'reset':
-                            if (($policy['required'] ?? false)) {
-                                $message = 'policy_reset_blocked';
-                                break;
-                            }
-                            if (($_POST['mfa_reset_confirm'] ?? null) !== 'yes') {
-                                $message = 'pilot_bad_request';
-                                break;
-                            }
-                            $store->remove($userId);
-                            $state['pending'] = [];
-                            $state['verify_count'] = 0;
-                            $state['verify_until'] = 0;
-                            $message = 'pilot_reset';
-                            $success = true;
-                            break;
-                        default:
-                            $message = 'pilot_bad_request';
-                    }
+                    if (is_string($action) && is_string($revision)
+                        && ($_POST['mfa_policy_confirm'] ?? null) === 'yes'
+                        && in_array($action, ['policy_enable','policy_disable','authorize','reset'], true)
+                        && $this->eligibleAccount($userId,$operatorId,$rescue) === $targetLogin) {
+                        $operation = match ($action) {
+                            'policy_enable'=>'enable', 'policy_disable'=>'disable', default=>$action,
+                        };
+                        $success = $policies->change($userId,$operatorId,$operation,
+                            $revision === '' ? null : $revision,$now);
                     }
                 }
-            }
-
-            if ($message !== '') {
-                $content .= '<div role="status" class="alert '
-                    . ($success ? 'alert-success' : 'alert-warning') . '">' . $text($message) . '</div>';
+                $content .= '<div role="status" class="alert ' . ($success ? 'alert-success' : 'alert-warning') . '">'
+                    . $text($success ? ($active ? 'policy_saved_live' : 'policy_saved') : 'policy_change_rejected') . '</div>';
             }
             $record = $store->find($userId);
-            $policy = $policies->find($userId);
+            $policy = $policies->policy($userId);
             $required = $policy['required'] ?? false;
+            $setup = $policy['setup'] ?? false;
+            $revision = $policy['revision'] ?? '';
             $content .= '<p><strong>' . $text($active ? 'policy_active_label' : 'policy_planned_label') . '</strong> : '
-                . $text($required ? 'policy_yes' : 'policy_no') . '</p>';
+                . $text($required ? 'policy_yes' : 'policy_no') . '</p>'
+                . '<p><strong>' . $text('policy_factor_label') . '</strong> : '
+                . $text($record !== null ? 'policy_yes' : 'policy_no') . '</p>';
+            if ($setup) {
+                $content .= '<div class="alert alert-info">' . $text('policy_setup_pending') . '</div>';
+            } elseif ($required && $record === null) {
+                $content .= '<div class="alert alert-warning">' . $text('policy_setup_missing') . '</div>';
+            }
             if ($required || $record !== null) {
-                $content .= $this->policyForm($plugin, $state['csrf'], $required, $policy['revision'] ?? '', $active);
+                $content .= $this->policyForm($plugin,$state['csrf'],$required,$revision,$active);
             }
-            if ($active) {
-                $content .= '<p><strong>' . $text('policy_factor_label') . '</strong> : '
-                    . $text($record !== null ? 'policy_yes' : 'policy_no') . '</p>'
-                    . '<p>' . $text('policy_factor_maintenance') . '</p>';
+            if ($record === null && !$setup) {
+                $content .= $this->identityForm($plugin,$state['csrf'],$revision,'authorize');
             } elseif ($record !== null) {
-                $state['pending'] = [];
-                $content .= '<h3>' . $text('pilot_enrolled') . '</h3><p>'
-                    . $text('pilot_wait_new_code') . '</p>'
-                    . $this->form($plugin, $state['csrf'], 'verify', 'pilot_verify_button', true)
-                    . ($required ? '<p>' . $text('policy_reset_blocked') . '</p>'
-                        : $this->form($plugin, $state['csrf'], 'reset', 'pilot_reset_button', false, true));
-            } elseif ($pilot->isPendingValid($state['pending'], $instance, $userId, $now)) {
-                $secret = $pilot->revealPending($state['pending'], $instance, $userId, $now);
-                $content .= '<h3>' . $text('pilot_pending') . '</h3>';
-                $qrAvailable = false;
-                try {
-                    // Render only an authorized, still-pending secret. No URL
-                    // or external request carries the otpauth URI.
-                    $qr = (new ProvisioningQr($totp))->dataUri($secret, $instance, $userId);
-                    $content .= '<p>' . $text('pilot_qr_instructions') . '</p>'
-                        . '<p><img src="' . $this->escape($qr) . '" alt="' . $text('pilot_qr_alt')
-                        . '" width="320" height="320" style="max-width:100%;height:auto"></p>';
-                    $qrAvailable = true;
-                    unset($qr);
-                } catch (Throwable $exception) {
-                    // Keep the manual enrollment path available if GD,
-                    // the QR library or its rendering is unavailable.
-                    $content .= '<p role="status">' . $text('pilot_qr_unavailable') . '</p>';
-                }
-                $content .= '<details' . ($qrAvailable ? '' : ' open') . '><summary>'
-                    . $text('pilot_manual_toggle') . '</summary>'
-                    . '<p>' . $text('pilot_manual_instructions') . '</p>'
-                    . '<p><strong>' . $text('pilot_manual_key') . ' :</strong> '
-                    . '<code style="overflow-wrap:anywhere">' . $this->escape($secret) . '</code></p></details>'
-                    . '<p>' . $text('pilot_expiry') . ' ' . $text('pilot_qr_confidential') . '</p>'
-                    . $this->form($plugin, $state['csrf'], 'confirm', 'pilot_confirm_button', true)
-                    . $this->form($plugin, $state['csrf'], 'cancel', 'pilot_cancel_button');
-                unset($secret);
-            } else {
-                $state['pending'] = [];
-                $content .= '<h3>' . $text('pilot_not_enrolled') . '</h3>'
-                    . $this->form($plugin, $state['csrf'], 'begin', 'pilot_begin_button');
+                $content .= $this->identityForm($plugin,$state['csrf'],$revision,'reset');
             }
+            $content .= '<p>' . $text('policy_self_enrollment') . '</p>';
         } catch (Throwable $exception) {
-            // Avoid exposing a key, a secret, SQL details or a stack trace in UI.
-            $content = '<h2>' . $text('status_title') . '</h2>'
-                . '<p>' . $text('pilot_unavailable') . '</p>';
+            $content = '<h2>' . $text('status_title') . '</h2><p>' . $text('pilot_unavailable') . '</p>';
         } finally {
-            ilSession::set(self::SESSION_KEY, $state);
+            ilSession::set(self::SESSION_KEY,$state);
         }
         try {
             $content .= $this->accountOverview($plugin, $admin, $active);
@@ -445,50 +297,19 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             . $text($active ? ($required ? 'policy_disable_live' : 'policy_enable_live') : ($required ? 'policy_disable' : 'policy_enable')) . '</button></p></form>';
     }
 
-    private function loadKey(): string
+    private function identityForm(ilMultiFactorAuthPlugin $plugin,string $csrf,string $revision,string $action): string
     {
-        $file = self::KEY_FILE;
-        // Root-owned key outside the web root and outside the ILIAS database.
-        // Only owner read/write and group read are allowed.
-        if (is_link($file) || !is_file($file) || !is_readable($file)
-            || fileowner($file) !== 0 || (fileperms($file) & 0037) !== 0) {
-            throw new RuntimeException('Invalid pilot key file.');
-        }
-        $key = @file_get_contents($file, false, null, 0, 33);
-        if (!is_string($key) || strlen($key) !== SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_KEYBYTES) {
-            throw new RuntimeException('Invalid pilot key.');
-        }
-        return $key;
-    }
-
-    private function form(
-        ilMultiFactorAuthPlugin $plugin,
-        string $token,
-        string $action,
-        string $buttonKey,
-        bool $code = false,
-        bool $confirmReset = false
-    ): string {
         global $DIC;
-        $url = $this->escape($DIC->ctrl()->getFormAction($this, 'configure'));
         $text = fn(string $key): string => $this->escape($plugin->txt($key));
-        $content = '<form method="post" action="' . $url . '" autocomplete="off">'
-            . '<input type="hidden" name="mfa_csrf" value="' . $this->escape($token) . '">'
-            . '<input type="hidden" name="mfa_action" value="' . $this->escape($action) . '">';
-        if ($code) {
-            // ILIAS HTML_Template_IT treats numeric brace expressions as
-            // template placeholders. Spell out all six digit classes.
-            $content .= '<div class="form-group"><label for="mfa_code_' . $action . '">'
-                . $text('pilot_code_label') . '</label><input class="form-control"'
-                . ' id="mfa_code_' . $action . '" name="mfa_code" type="text" inputmode="numeric"'
-                . ' autocomplete="one-time-code" pattern="[0-9][0-9][0-9][0-9][0-9][0-9]" maxlength="6" required></div>';
-        }
-        if ($confirmReset) {
-            $content .= '<p><label><input type="checkbox" name="mfa_reset_confirm" value="yes" required> '
-                . $text('pilot_reset_confirm') . '</label></p>';
-        }
-        return $content . '<p><button class="btn btn-' . ($confirmReset ? 'default' : 'primary')
-            . '" type="submit" name="cmd[configure]" value="1">' . $text($buttonKey) . '</button></p></form>';
+        return '<form method="post" action="' . $this->escape($DIC->ctrl()->getFormAction($this,'configure')) . '">'
+            . '<input type="hidden" name="mfa_csrf" value="' . $this->escape($csrf) . '">'
+            . '<input type="hidden" name="mfa_revision" value="' . $this->escape($revision) . '">'
+            . '<input type="hidden" name="mfa_action" value="' . $this->escape($action) . '">'
+            . '<p>' . $text($action === 'reset' ? 'policy_reset_warning' : 'policy_authorize_warning') . '</p>'
+            . '<p><label><input type="checkbox" name="mfa_policy_confirm" value="yes" required> '
+            . $text('policy_identity_confirm') . '</label></p>'
+            . '<p><button class="btn btn-default" type="submit" name="cmd[configure]" value="1">'
+            . $text($action === 'reset' ? 'policy_reset_personal' : 'policy_authorize_personal') . '</button></p></form>';
     }
 
     private function escape(string $value): string
