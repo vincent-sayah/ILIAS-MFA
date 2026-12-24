@@ -32,3 +32,9 @@ CREATE TABLE IF NOT EXISTS auth_authhk_mfa10_policy (
     changed_by INT UNSIGNED NOT NULL,
     PRIMARY KEY (usr_id)
 ) ENGINE=InnoDB;
+
+<#5>
+ALTER TABLE auth_authhk_mfa10_policy ADD COLUMN IF NOT EXISTS setup_allowed TINYINT UNSIGNED NOT NULL DEFAULT 0;
+
+<#6>
+ALTER TABLE auth_authhk_mfa10_totp ADD COLUMN IF NOT EXISTS recovery_hashes VARCHAR(1024) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '';
