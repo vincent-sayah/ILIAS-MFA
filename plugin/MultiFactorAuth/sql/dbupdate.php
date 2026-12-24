@@ -6,3 +6,19 @@ CREATE TABLE IF NOT EXISTS auth_authhk_mfa10_totp (
     enrolled_at BIGINT UNSIGNED NOT NULL,
     PRIMARY KEY (usr_id)
 ) ENGINE=InnoDB;
+
+<#2>
+CREATE TABLE IF NOT EXISTS auth_authhk_mfa10_login_attempt (
+    usr_id INT UNSIGNED NOT NULL,
+    window_start BIGINT UNSIGNED NOT NULL,
+    attempts INT UNSIGNED NOT NULL,
+    PRIMARY KEY (usr_id)
+) ENGINE=InnoDB;
+<#3>
+CREATE TABLE IF NOT EXISTS auth_authhk_mfa10_login_chal (
+    usr_id INT UNSIGNED NOT NULL,
+    session_binding CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    lease CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    state_blob VARCHAR(2048) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    PRIMARY KEY (usr_id)
+) ENGINE=InnoDB;
