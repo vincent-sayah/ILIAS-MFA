@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the non-enforcing 0.4.1 pilot to the isolated ILIAS 10.2 VM.
+# Deploy the non-enforcing 0.5.0 pilot to the isolated ILIAS 10.2 VM.
 # Run the installed-dependency tests before copying; never modify ILIAS core.
 set -euo pipefail
 umask 022
@@ -27,15 +27,16 @@ if [[ -L "$target" ]]; then
 fi
 if [[ -e "$target" ]]; then
     [[ "$mode" == '--upgrade' && -f "$target/plugin.php" ]] || {
-        echo 'Le plugin existe déjà. Utiliser --upgrade pour les versions 0.1.1, 0.2.0, 0.2.1, 0.3.0 ou 0.4.0.' >&2; exit 3;
+        echo 'Le plugin existe déjà. Utiliser --upgrade pour les versions 0.1.1, 0.2.0, 0.2.1, 0.3.0, 0.4.0 ou 0.4.1.' >&2; exit 3;
     }
     grep -Fq "\$id = 'mfa10';" "$target/plugin.php" &&
         { grep -Fq "\$version = '0.1.1';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.2.0';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.2.1';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.3.0';" "$target/plugin.php" ||
-          grep -Fq "\$version = '0.4.0';" "$target/plugin.php"; } || {
-        echo 'Seules les mises à jour 0.1.1, 0.2.0, 0.2.1, 0.3.0 ou 0.4.0 vers 0.4.1 sont autorisées.' >&2; exit 3;
+          grep -Fq "\$version = '0.4.0';" "$target/plugin.php" ||
+          grep -Fq "\$version = '0.4.1';" "$target/plugin.php"; } || {
+        echo 'Seules les mises à jour 0.1.1, 0.2.0, 0.2.1, 0.3.0, 0.4.0 ou 0.4.1 vers 0.5.0 sont autorisées.' >&2; exit 3;
     }
 elif [[ "$mode" == '--upgrade' ]]; then
     echo 'Plugin à mettre à jour introuvable.' >&2
@@ -43,7 +44,7 @@ elif [[ "$mode" == '--upgrade' ]]; then
 fi
 
 [[ -f "$repo/composer.lock" && -f "$repo/vendor/autoload.php" ]] || {
-    echo 'Dépendances absentes. Voir le guide 0.4.1 et exécuter Composer dans le dépôt ILIAS-MFA, pas dans ILIAS.' >&2; exit 2;
+    echo 'Dépendances absentes. Voir le guide 0.5.0 et exécuter Composer dans le dépôt ILIAS-MFA, pas dans ILIAS.' >&2; exit 2;
 }
 for package in "${packages[@]}"; do
     [[ -d "$repo/vendor/$package/src" && -f "$repo/vendor/$package/LICENSE" && -f "$repo/vendor/$package/composer.json" ]] || {
@@ -64,15 +65,21 @@ done
     }
 ' -- "$repo/vendor/autoload.php"
 
-[[ ! -e "$root/.mfa-core-patch" && ! -L "$root/.mfa-core-patch" ]] || {
+[[ ! -e "$root/.mfa-core-patch" && ! -L "$root/.mfa-core-patch" && ! -e "$root/.mfa-login-runtime" && ! -L "$root/.mfa-login-runtime" ]] || {
     echo 'Transaction cœur active : exécuter restore avant le déploiement.' >&2; exit 3;
 }
-[[ -r "$root/components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php" ]] || {
-    echo 'Source du cœur introuvable : opération interrompue.' >&2; exit 3;
-}
-if grep -Fq 'MultiFactorAuth 0.4.0: reversible maintenance probe; no authentication effect.' "$root/components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php"; then
-    echo 'Correctif de test détecté : exécuter restore avant le déploiement.' >&2; exit 3
-fi
+core_files=(
+  components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php
+  components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontend.php
+  components/ILIAS/Authentication/classes/class.ilAuthSession.php
+  components/ILIAS/Init/classes/class.ilStartUpGUI.php
+)
+for file in "${core_files[@]}"; do
+    [[ -r "$root/$file" ]] || { echo "Source du cœur introuvable : $file" >&2; exit 3; }
+    if grep -Eq 'MultiFactorAuth 0\.4\.0: reversible maintenance probe|MultiFactorAuth 0\.5\.0: scoped login qualification' "$root/$file"; then
+        echo 'Correctif détecté : exécuter restore avant le déploiement.' >&2; exit 3
+    fi
+done
 python_bin="$(command -v python3 || command -v /usr/libexec/platform-python || true)"
 [[ -n "$python_bin" ]] || { echo 'Python 3 requis pour les tests du gestionnaire.' >&2; exit 2; }
 # Test only disposable fixtures; no core modification here.
@@ -81,6 +88,9 @@ python_bin="$(command -v python3 || command -v /usr/libexec/platform-python || t
     --php "$php_bin"
 "$php_bin" "$repo/tests/test-core-lifecycle.php"
 "$php_bin" "$repo/tests/test-pilot-target.php"
+
+"$python_bin" -B "$repo/tests/test-multi-core-patch.py"
+"$php_bin" "$repo/tests/test-login-challenge.php"
 
 echo '=== Validation des sources ==='
 "$php_bin" "$repo/tests/check-plugin.php" "$root"
@@ -92,6 +102,8 @@ echo '=== Validation des sources ==='
 stage="$(mktemp -d "$root/.mfa-stage.XXXXXX")"
 trap '[[ ! -d "$stage" ]] || rm -rf -- "$stage"' EXIT
 cp -R -- "$source_dir/." "$stage/"
+# Runtime is staged separately outside the public directory by maintenance.
+rm -rf -- "$stage/runtime"
 mkdir -p -- "$stage/src"
 cp -- "$repo/src/"{FactorStore,TotpService,SecretCipher,PilotEnrollment,ProvisioningQr,PilotTarget}.php "$stage/src/"
 for package in "${packages[@]}"; do
@@ -133,7 +145,7 @@ if ! mv -- "$stage" "$target"; then
     echo 'Déploiement interrompu ; vérifier les chemins, restaurer la sauvegarde si nécessaire.' >&2
     exit 4
 fi
-printf '\nPilote 0.4.1 copié vers %s\n' "$target"
+printf '\nPilote 0.5.0 copié vers %s\n' "$target"
 [[ -z "$backup" ]] || printf 'Ancienne version conservée hors du webroot : %s/MultiFactorAuth\n' "$backup"
 echo 'Avec umask 022, reconstruire les artefacts ILIAS, puis mettre à jour (ou installer) le plugin dans l’administration.'
-echo 'Ne pas activer le plugin : le pilote ne protège pas les connexions ILIAS.'
+echo 'Ne pas activer le plugin. Le raccord au login reste non appliqué ; suivre le guide 0.5.0.'
