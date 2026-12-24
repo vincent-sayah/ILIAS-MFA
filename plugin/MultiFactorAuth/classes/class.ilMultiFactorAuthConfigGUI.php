@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use IliasMfa\PilotEnrollment;
+use IliasMfa\PilotTarget;
 use IliasMfa\ProvisioningQr;
 use IliasMfa\SecretCipher;
 use IliasMfa\TotpService;
@@ -12,7 +13,8 @@ use IliasMfa\TotpService;
  */
 final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
 {
-    private const SESSION_KEY = 'ilias_mfa10_development_pilot';
+    private const SESSION_KEY = 'ilias_mfa10_target_enrollment';
+    private const TARGET_FILE = '/etc/ilias-mfa/pilot-user';
     private const KEY_FILE = '/etc/ilias-mfa/master.key';
 
     public function performCommand(string $cmd): void
@@ -31,10 +33,10 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
         // The parent plugin GUI checks read access, not necessarily
         // administration privilege. Restrict changes to system administrators.
         // Never accept a target user or client from the HTTP request.
-        $userId = (int) $DIC->user()->getId();
-        if ($userId <= 0 || !defined('SYSTEM_ROLE_ID') || !defined('ANONYMOUS_USER_ID')
-            || $userId === (int) ANONYMOUS_USER_ID
-            || !$DIC->rbac()->review()->isAssigned($userId, (int) SYSTEM_ROLE_ID)
+        $operatorId = (int) $DIC->user()->getId();
+        if ($operatorId <= 0 || !defined('SYSTEM_ROLE_ID') || !defined('ANONYMOUS_USER_ID')
+            || $operatorId === (int) ANONYMOUS_USER_ID
+            || !$DIC->rbac()->review()->isAssigned($operatorId, (int) SYSTEM_ROLE_ID)
             || !defined('CLIENT_ID') || (string) CLIENT_ID === ''
             || $cmd !== 'configure') {
             $DIC['tpl']->setContent($content . '<p>' . $text('pilot_denied') . '</p>');
@@ -56,14 +58,53 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             $content .= '<div class="alert alert-warning">' . $text('pilot_http_warning') . '</div>';
         }
 
+        // One account selected by root, never by a request parameter. Keep
+        // the administrator's prior factor intact and bind state to both
+        // the authenticated operator and the target account.
+        $root = dirname(__DIR__);
+        try {
+            require_once $root . '/src/PilotTarget.php';
+            $target = PilotTarget::load(self::TARGET_FILE);
+            $userId = $target->userId;
+            $actualMode = ilObjUser::_lookupAuthMode($userId);
+            $local = in_array($actualMode, ['local', 'default'], true)
+                && (int) ilAuthUtils::_getAuthMode($actualMode) === ilAuthUtils::AUTH_LOCAL;
+            if (!$target->isEligible(
+                $operatorId,
+                (int) ANONYMOUS_USER_ID,
+                ilObjUser::_lookupLogin($userId),
+                ilObjUser::_lookupActive($userId),
+                $local,
+                $DIC->rbac()->review()->isAssigned($userId, (int) SYSTEM_ROLE_ID)
+            )) {
+                throw new RuntimeException('Ineligible pilot account.');
+            }
+            // Never mutate test factors while a core transaction is active.
+            $entries = @scandir(dirname(__DIR__, 9));
+            if ($entries === false || in_array('.mfa-core-patch', $entries, true)) {
+                throw new RuntimeException('Core transaction active.');
+            }
+        } catch (Throwable $exception) {
+            ilSession::set(self::SESSION_KEY, []);
+            $DIC['tpl']->setContent($content . '<p>' . $text('pilot_target_unavailable') . '</p>');
+            return;
+        }
+
+        $content .= '<p><strong>' . $text('pilot_target_label') . '</strong> : '
+            . $this->escape($target->login) . ' (ID ' . $userId . ')</p>';
+
         $instance = (string) CLIENT_ID;
         $now = time();
         $state = ilSession::get(self::SESSION_KEY);
-        if (!is_array($state) || ($state['user_id'] ?? null) !== $userId
+        if (!is_array($state) || ($state['operator_id'] ?? null) !== $operatorId
+            || ($state['user_id'] ?? null) !== $userId
+            || ($state['target_login'] ?? null) !== $target->login
             || ($state['instance'] ?? null) !== $instance
             || !is_string($state['csrf'] ?? null)) {
             $state = [
+                'operator_id' => $operatorId,
                 'user_id' => $userId,
+                'target_login' => $target->login,
                 'instance' => $instance,
                 'csrf' => bin2hex(random_bytes(32)),
                 'pending' => [],
@@ -77,7 +118,6 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
                 $DIC['tpl']->setContent($content . '<p>' . $text('pilot_schema_missing') . '</p>');
                 return;
             }
-            $root = dirname(__DIR__);
             require_once $root . '/vendor/mfa-otp-bootstrap.php';
             $key = $this->loadKey();
             $store = new ilMfa10FactorStore($DIC->database());
