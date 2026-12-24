@@ -115,6 +115,7 @@ require_once __DIR__ . '/../plugin/MultiFactorAuth/classes/class.ilMultiFactorAu
 $gui = (new ReflectionClass(ilMultiFactorAuthConfigGUI::class))->newInstanceWithoutConstructor();
 $method = new ReflectionMethod($gui, 'eligibleAccount');
 checkPolicy($method->invoke($gui,101,99) === 'test-101', 'compte local actif éligible');
+checkPolicy($method->invoke($gui,101,99,101) === null, 'secours explicitement exclu');
 foreach ([99,9,13,105,106,999,0] as $uid) {
     checkPolicy($method->invoke($gui,$uid,99) === null, 'compte inéligible rejeté ID fictif ' . $uid);
 }
