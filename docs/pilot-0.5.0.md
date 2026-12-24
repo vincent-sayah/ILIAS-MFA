@@ -3,9 +3,10 @@
 **VM de qualification isolée, mono-client, authentification locale uniquement.**
 Le moteur de défi PHP, les 14 tests du gestionnaire multi-fichiers et
 les cinq contrôles SQL de réservation ont réussi sur ILIAS 10.2,
-PHP 8.3 et MariaDB 10.3.39 le 24 décembre 2026. Le nouveau raccord n'a
-pas encore été exécuté sur une instance réelle ; aucune protection ne
-doit être considérée acquise avant la qualification fonctionnelle.
+PHP 8.3 et MariaDB 10.3.39 le 24 décembre 2026. Le raccord corrigé 0.5.0-r1 a ensuite passé les neuf scénarios fonctionnels
+sur la VM de test le 24 décembre 2026 (voir bilan ci-dessous). Cette
+qualification ciblée ne constitue pas une homologation de sécurité ni
+une validation de tous les chemins d'accès.
 
 ## Architecture
 
@@ -181,7 +182,8 @@ le compte de qualification. Ne pas partager les codes/QR/logs sensibles.
   indisponibilité du stockage/clé ; accès alternatifs : refus du compte
   ciblé sans preuve. Ne pas exposer une interface externe non qualifiée.
 
-Aucun scénario réel de cette liste n'est déclaré validé à ce stade.
+Le bilan de qualification ci-dessous distingue les scénarios réels
+confirmés des contrôles restant à effectuer.
 Surveiller les restrictions natives et les non-régressions.
 Pour un déploiement réel, HTTPS, durcissement complet de l'installation,
 durée de session, secours, enrôlement utilisateur, journalisation et
@@ -252,3 +254,46 @@ nouvel `apply` crée une nouvelle génération de politique ; tout ancien défi
 ou preuve est ainsi invalide. Tester en navigation privée. La qualification
 sur la VM reste obligatoire : le test Python du schéma est un contrôle statique
 et ne remplace ni MariaDB ni l'exécution PHP réelle.
+
+## Bilan de qualification fonctionnelle — 24 décembre 2026
+
+Configuration : ILIAS 10.2, PHP 8.3, MariaDB 10.3.39, instance de test
+isolée, mono-client, authentification locale, runtime 0.5.0-r1
+(commit `d9ba219`). Résultats déclarés par le responsable de la VM :
+
+| Scénario | Résultat |
+| --- | --- |
+| Mot de passe incorrect | OK |
+| Mot de passe correct sans validation TOTP : accès protégé refusé | OK |
+| Code TOTP incorrect | OK |
+| Code TOTP correct : connexion ouverte | OK |
+| Réutilisation du code TOTP refusée | OK |
+| Annulation du défi MFA | OK |
+| Expiration du défi MFA | OK |
+| Connexion du compte administrateur non ciblé | OK |
+| Cinq tentatives TOTP incorrectes : temporisation | OK |
+
+Le contrôle SQL du schéma natif a retourné OK, avec les colonnes
+`passwd_enc_type` et `passwd_salt`. Le test statique et `login_core.py check`
+ont également réussi sur la VM, ainsi que la restauration du cœur original
+avant installation du runtime corrigé. Les quatre fichiers sont patchés
+et le runtime est présent après réapplication.
+
+Restent notamment à qualifier en conditions réelles : requêtes concurrentes,
+sessions préexistantes, modification de l'état du compte ou du facteur
+pendant un défi, indisponibilité du stockage et de la clé, autres points
+d'entrée effectivement exposés et cycle complet de désinstallation. La
+compatibilité 10.12, HTTPS et le durcissement complet restent à traiter.
+
+## Étape suivante envisagée : 0.6.0
+
+Commencer par une politique MFA individuelle administrable, en remplaçant
+le ciblage d'un seul compte fixé dans la recette par une politique côté serveur.
+Laisser le compte de secours hors du périmètre pilote. Distinguer l'état
+« facteur enrôlé » de l'état « MFA obligatoire » ; empêcher une activation
+sans facteur vérifié dans la première itération. Les modifications de
+politique et la révocation d'un facteur doivent invalider les défis et les
+preuves de session concernés. Conserver les protections atomiques existantes
+et le mécanisme de maintenance privilégiée réversible. L'enrôlement autonome,
+les politiques globale/par rôle et la récupération feront l'objet d'étapes
+ultérieures. Ce périmètre est une proposition, pas une fonctionnalité livrée.
