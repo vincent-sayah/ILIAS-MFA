@@ -2,15 +2,15 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : phase 3 — pilote de développement 0.4.1 pour ILIAS 10.2 (mono-client).**
-Le point d'extension natif permet désormais de tester l'enrôlement TOTP et la
-persistance chiffrée du facteur dans la configuration du plugin, d'abord pour
-l'administrateur système, puis pour un compte local de qualification sélectionné
-en maintenance (0.4.1). Cette version ne propose aucun mode
-d'authentification et refuse explicitement l'activation du plugin. Elle ne
-constitue pas un MFA opérationnel. La 0.4.0 ajoute un gestionnaire de
-correctif réversible de test (commentaire PHP sans effet sur la connexion).
-Le déploiement ne modifie pas le cœur ILIAS ; la qualification est explicite.
+**Statut : pilote de qualification 0.5.0 candidat pour ILIAS 10.2 (mono-client).**
+Les composants PHP de défi, la réservation SQL et le gestionnaire de
+restauration multi-fichiers ont été validés isolément sur la VM. La
+recette versionnée 10.2 ajoute un raccord à la connexion locale ciblé
+sur un seul compte, avec application et restauration privilégiées
+depuis le dépôt. La qualification de ce raccord sur l'instance réelle
+reste à effectuer : ne pas considérer le MFA comme opérationnel.
+Le mode AuthenticationHook est toujours inactif ; le déploiement du
+plugin ne modifie pas le cœur. Suivre le guide 0.5.0 de qualification.
 
 ## Objectifs
 
@@ -48,7 +48,8 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
 - [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)
-- [Préparation 0.5.0 : moteur du défi et preuve de session (non raccordés)](docs/login-challenge-0.5.0.md)
+- [Pilote 0.5.0 : raccord candidat, contrôles et retour arrière](docs/pilot-0.5.0.md)
+- [Historique de la préparation 0.5.0 : moteur du défi et preuve de session](docs/login-challenge-0.5.0.md)
 - [Pilote 0.4.0 : gestionnaire de correctifs réversibles et qualification](docs/pilot-0.4.0.md)
 - [Pilote 0.3.0 : QR code local, mise à jour et tests](docs/pilot-0.3.0.md)
 - [Historique du pilote 0.2.1](docs/pilot-0.2.0.md)
