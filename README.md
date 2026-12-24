@@ -2,16 +2,18 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.6.0-alpha2, candidat au raccord des politiques individuelles (ILIAS 10.2 mono-client).**
-Le raccord mono-compte 0.5.0-r1 a passé neuf scénarios fonctionnels sur VM
-et l'administration 0.6.0-alpha1 a été déclarée validée. La nouvelle recette
-applique la politique par compte à la connexion et à la reprise de session,
-avec un compte de secours choisi par root et restauration vérifiable.
-Le raccord alpha2 doit encore passer la qualification PHP, MariaDB et
-fonctionnelle sur la VM. ILIAS 10.12 et les accès alternatifs restent à
-qualifier. Le pilote n'est pas destiné à la production.
-Le slot AuthenticationHook reste inactif ; le déploiement du plugin ne
-modifie pas le cœur. Suivre le guide 0.6.0-alpha2.
+**Statut : 0.6.1, candidat à la qualification de l’enrôlement individuel et de la récupération (ILIAS 10.2 mono-client).**
+La recette mono-compte 0.5.0-r1 a passé neuf scénarios et l'administration
+alpha1 a été déclarée validée. La version alpha2 a passé onze tests
+fonctionnels multi-utilisateurs sur la VM le 24 décembre 2026.
+0.6.1 ajoute une autorisation d'enrôlement personnelle explicite, une
+réinitialisation transactionnelle, huit codes de récupération à usage
+unique et un orchestrateur root pour préparer la mise à jour ou la
+désinstallation. Le mode AuthenticationHook reste inactif.
+Les nouveaux contrôles PHP, MariaDB et fonctionnels doivent être
+exécutés sur la VM ; ILIAS 10.12 et les accès alternatifs restent à
+qualifier. Ce candidat n'est pas destiné à la production.
+Suivre le guide 0.6.1 avant toute intervention.
 
 ## Objectifs
 
@@ -49,6 +51,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
 - [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)
+- [Pilote 0.6.1 : enrôlement individuel, récupération et maintenance](docs/pilot-0.6.1.md)
 - [Pilote 0.6.0-alpha2 : raccord individuel, qualification et restauration](docs/pilot-0.6.0-alpha2.md)
 - [Pilote 0.6.0-alpha1 : administration et politique individuelle préparatoire](docs/pilot-0.6.0-alpha1.md)
 - [Pilote 0.5.0-r1 : raccord, recette fonctionnelle et retour arrière](docs/pilot-0.5.0.md)
