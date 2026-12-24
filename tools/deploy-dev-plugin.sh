@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the non-enforcing 0.2.1 pilot to the isolated ILIAS 10.2 VM.
+# Deploy the non-enforcing 0.3.0 pilot to the isolated ILIAS 10.2 VM.
 # Run the installed-dependency tests before copying; never modify ILIAS core.
 set -euo pipefail
 umask 022
@@ -12,7 +12,7 @@ root="$(cd -- "$root" && pwd -P)"
 base="$root/public/Customizing/global/plugins"
 target="$base/Services/Authentication/AuthenticationHook/MultiFactorAuth"
 source_dir="$repo/plugin/MultiFactorAuth"
-otp_dir="$repo/vendor/spomky-labs/otphp"
+packages=(spomky-labs/otphp bacon/bacon-qr-code dasprid/enum)
 php_bin="${PHP_BIN:-$(command -v php || true)}"
 
 [[ "$mode" == '' || "$mode" == '--upgrade' ]] || { echo 'Option inconnue.' >&2; exit 2; }
@@ -27,37 +27,58 @@ if [[ -L "$target" ]]; then
 fi
 if [[ -e "$target" ]]; then
     [[ "$mode" == '--upgrade' && -f "$target/plugin.php" ]] || {
-        echo 'Le plugin existe déjà. Utiliser --upgrade pour les versions 0.1.1 ou 0.2.0.' >&2; exit 3;
+        echo 'Le plugin existe déjà. Utiliser --upgrade pour les versions 0.1.1, 0.2.0 ou 0.2.1.' >&2; exit 3;
     }
     grep -Fq "\$id = 'mfa10';" "$target/plugin.php" &&
         { grep -Fq "\$version = '0.1.1';" "$target/plugin.php" ||
-          grep -Fq "\$version = '0.2.0';" "$target/plugin.php"; } || {
-        echo 'Seules les mises à jour 0.1.1 ou 0.2.0 vers 0.2.1 sont autorisées.' >&2; exit 3;
+          grep -Fq "\$version = '0.2.0';" "$target/plugin.php" ||
+          grep -Fq "\$version = '0.2.1';" "$target/plugin.php"; } || {
+        echo 'Seules les mises à jour 0.1.1, 0.2.0 ou 0.2.1 vers 0.3.0 sont autorisées.' >&2; exit 3;
     }
 elif [[ "$mode" == '--upgrade' ]]; then
     echo 'Plugin à mettre à jour introuvable.' >&2
     exit 3
 fi
 
-[[ -f "$repo/composer.lock" && -f "$repo/vendor/autoload.php" && -f "$otp_dir/LICENSE" && -d "$otp_dir/src" ]] || {
-    echo 'Dépendances absentes. Exécuter composer install dans le dépôt ILIAS-MFA, pas dans ILIAS.' >&2; exit 2;
+[[ -f "$repo/composer.lock" && -f "$repo/vendor/autoload.php" ]] || {
+    echo 'Dépendances absentes. Voir le guide 0.3.0 et exécuter Composer dans le dépôt ILIAS-MFA, pas dans ILIAS.' >&2; exit 2;
 }
-"$php_bin" -r 'require $argv[1]; exit(\Composer\InstalledVersions::getPrettyVersion("spomky-labs/otphp") === "11.6.0" ? 0 : 1);' -- "$repo/vendor/autoload.php" \
-    || { echo 'OTPHP 11.6.0 est requis.' >&2; exit 2; }
+for package in "${packages[@]}"; do
+    [[ -d "$repo/vendor/$package/src" && -f "$repo/vendor/$package/LICENSE" && -f "$repo/vendor/$package/composer.json" ]] || {
+        echo "Sources ou licence absentes : $package" >&2; exit 2;
+    }
+done
+"$php_bin" -r '
+    require $argv[1];
+    if (!extension_loaded("gd") || !function_exists("imagepng") || !extension_loaded("iconv")) {
+        fwrite(STDERR, "Extensions GD (PNG) et iconv requises.\n"); exit(1);
+    }
+    foreach (["spomky-labs/otphp" => "11.6.0", "bacon/bacon-qr-code" => "3.1.1", "dasprid/enum" => "1.0.7"] as $package => $version) {
+        if (!\Composer\InstalledVersions::isInstalled($package)
+            || ltrim((string) \Composer\InstalledVersions::getPrettyVersion($package), "v") !== $version) {
+            fwrite(STDERR, "Version de dépendance inattendue : $package ($version requis).\n");
+            exit(1);
+        }
+    }
+' -- "$repo/vendor/autoload.php"
 
 echo '=== Validation des sources ==='
 "$php_bin" "$repo/tests/check-plugin.php" "$root"
 "$php_bin" "$repo/tests/test-totp.php"
 "$php_bin" "$repo/tests/test-pilot.php"
+"$php_bin" "$repo/tests/test-qr.php"
 
 # Stage outside the web root and away from the core Composer classmap.
 stage="$(mktemp -d "$root/.mfa-stage.XXXXXX")"
 trap '[[ ! -d "$stage" ]] || rm -rf -- "$stage"' EXIT
 cp -R -- "$source_dir/." "$stage/"
-mkdir -p -- "$stage/src" "$stage/vendor/spomky-labs/otphp"
-cp -- "$repo/src/"{FactorStore,TotpService,SecretCipher,PilotEnrollment}.php "$stage/src/"
-cp -R -- "$otp_dir/src" "$stage/vendor/spomky-labs/otphp/"
-cp -- "$otp_dir/LICENSE" "$otp_dir/composer.json" "$stage/vendor/spomky-labs/otphp/"
+mkdir -p -- "$stage/src"
+cp -- "$repo/src/"{FactorStore,TotpService,SecretCipher,PilotEnrollment,ProvisioningQr}.php "$stage/src/"
+for package in "${packages[@]}"; do
+    mkdir -p -- "$stage/vendor/$package"
+    cp -R -- "$repo/vendor/$package/src" "$stage/vendor/$package/"
+    cp -- "$repo/vendor/$package/LICENSE" "$repo/vendor/$package/composer.json" "$stage/vendor/$package/"
+done
 # cp -R can retain restrictive source modes even with umask 022.
 # Only normalize the staged distributable plugin, never the existing ILIAS
 # tree, the repository, the backup, or the encryption key.
@@ -92,7 +113,7 @@ if ! mv -- "$stage" "$target"; then
     echo 'Déploiement interrompu ; vérifier les chemins, restaurer la sauvegarde si nécessaire.' >&2
     exit 4
 fi
-printf '\nPilote 0.2.1 copié vers %s\n' "$target"
+printf '\nPilote 0.3.0 copié vers %s\n' "$target"
 [[ -z "$backup" ]] || printf 'Ancienne version conservée hors du webroot : %s/MultiFactorAuth\n' "$backup"
 echo 'Avec umask 022, reconstruire les artefacts ILIAS, puis mettre à jour (ou installer) le plugin dans l’administration.'
 echo 'Ne pas activer le plugin : le pilote ne protège pas les connexions ILIAS.'

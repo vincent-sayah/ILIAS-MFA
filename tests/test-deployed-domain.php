@@ -11,7 +11,7 @@ $root = rtrim($argv[1], '/');
 $stage = rtrim($argv[2], '/');
 require $root . '/vendor/composer/vendor/autoload.php';
 require $stage . '/vendor/mfa-otp-bootstrap.php';
-foreach (['FactorStore', 'TotpService', 'SecretCipher', 'PilotEnrollment'] as $name) {
+foreach (['FactorStore', 'TotpService', 'SecretCipher', 'PilotEnrollment', 'ProvisioningQr'] as $name) {
     require_once $stage . '/src/' . $name . '.php';
 }
 require_once $stage . '/classes/class.ilMfa10FactorStore.php';
@@ -21,4 +21,5 @@ if (!(new ReflectionClass(ilMfa10FactorStore::class))->implementsInterface(Ilias
 define('ILIAS_MFA_TEST_BOOTSTRAPPED', true);
 require __DIR__ . '/test-totp.php';
 require __DIR__ . '/test-pilot.php';
+require __DIR__ . '/test-qr.php';
 echo "OK : services et adaptateur chargés avec l’autoloader et les dépendances ILIAS.\n";

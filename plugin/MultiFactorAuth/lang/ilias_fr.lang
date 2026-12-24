@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — pilote TOTP 0.2.1
+status_title#:#MultiFactorAuth — pilote TOTP 0.3.0
 activation_blocked#:#Pilote uniquement : aucune connexion ILIAS n’est protégée par ce facteur. Activation du plugin volontairement bloquée.
 status_description#:#Enrôlez et testez un facteur TOTP dans votre session d’administration de test. Les méthodes de connexion ILIAS restent inchangées.
 pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.
@@ -26,3 +26,8 @@ pilot_verify_button#:#Vérifier le code de test
 pilot_reset_button#:#Supprimer le facteur de test
 pilot_reset_confirm#:#Je confirme la suppression de mon facteur de test.
 pilot_code_label#:#Code TOTP à six chiffres
+pilot_qr_instructions#:#Dans votre application Authenticator, ajoutez un compte en scannant ce QR code. Saisissez ensuite le code à six chiffres dans le formulaire.
+pilot_qr_alt#:#QR code de configuration TOTP. Une alternative par saisie manuelle est disponible ci-dessous.
+pilot_qr_unavailable#:#QR code indisponible. Utilisez la saisie manuelle ci-dessous.
+pilot_manual_toggle#:#Je ne peux pas scanner le QR code : saisir la clé manuellement
+pilot_qr_confidential#:#Ne partagez ni le QR code ni une capture de cette page contenant le secret.

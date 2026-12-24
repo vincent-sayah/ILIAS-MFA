@@ -4,7 +4,11 @@
   "type": "project",
   "require": {
     "php": ">=8.2 <8.4",
+    "ext-gd": "*",
+    "ext-iconv": "*",
     "ext-sodium": "*",
+    "bacon/bacon-qr-code": "3.1.1",
+    "dasprid/enum": "1.0.7",
     "spomky-labs/otphp": "11.6.0"
   },
   "autoload": {
@@ -17,6 +21,10 @@
     "sort-packages": true
   },
   "scripts": {
-    "test": "@php tests/test-totp.php"
+    "test": [
+      "@php tests/test-totp.php",
+      "@php tests/test-pilot.php",
+      "@php tests/test-qr.php"
+    ]
   }
 }

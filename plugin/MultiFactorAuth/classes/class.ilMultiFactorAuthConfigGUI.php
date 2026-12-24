@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use IliasMfa\PilotEnrollment;
+use IliasMfa\ProvisioningQr;
 use IliasMfa\SecretCipher;
 use IliasMfa\TotpService;
 
@@ -80,7 +81,8 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             require_once $root . '/vendor/mfa-otp-bootstrap.php';
             $key = $this->loadKey();
             $store = new ilMfa10FactorStore($DIC->database());
-            $pilot = new PilotEnrollment(new TotpService(), new SecretCipher($key), $store);
+            $totp = new TotpService();
+            $pilot = new PilotEnrollment($totp, new SecretCipher($key), $store);
             unset($key);
 
             if (!is_array($state['pending'] ?? null)
@@ -169,11 +171,28 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
                     . $this->form($plugin, $state['csrf'], 'reset', 'pilot_reset_button', false, true);
             } elseif ($pilot->isPendingValid($state['pending'], $instance, $userId, $now)) {
                 $secret = $pilot->revealPending($state['pending'], $instance, $userId, $now);
-                $content .= '<h3>' . $text('pilot_pending') . '</h3>'
+                $content .= '<h3>' . $text('pilot_pending') . '</h3>';
+                $qrAvailable = false;
+                try {
+                    // Render only an authorized, still-pending secret. No URL
+                    // or external request carries the otpauth URI.
+                    $qr = (new ProvisioningQr($totp))->dataUri($secret, $instance, $userId);
+                    $content .= '<p>' . $text('pilot_qr_instructions') . '</p>'
+                        . '<p><img src="' . $this->escape($qr) . '" alt="' . $text('pilot_qr_alt')
+                        . '" width="320" height="320" style="max-width:100%;height:auto"></p>';
+                    $qrAvailable = true;
+                    unset($qr);
+                } catch (Throwable $exception) {
+                    // Keep the manual enrollment path available if GD,
+                    // the QR library or its rendering is unavailable.
+                    $content .= '<p role="status">' . $text('pilot_qr_unavailable') . '</p>';
+                }
+                $content .= '<details' . ($qrAvailable ? '' : ' open') . '><summary>'
+                    . $text('pilot_manual_toggle') . '</summary>'
                     . '<p>' . $text('pilot_manual_instructions') . '</p>'
                     . '<p><strong>' . $text('pilot_manual_key') . ' :</strong> '
-                    . '<code style="overflow-wrap:anywhere">' . $this->escape($secret) . '</code></p>'
-                    . '<p>' . $text('pilot_expiry') . '</p>'
+                    . '<code style="overflow-wrap:anywhere">' . $this->escape($secret) . '</code></p></details>'
+                    . '<p>' . $text('pilot_expiry') . ' ' . $text('pilot_qr_confidential') . '</p>'
                     . $this->form($plugin, $state['csrf'], 'confirm', 'pilot_confirm_button', true)
                     . $this->form($plugin, $state['csrf'], 'cancel', 'pilot_cancel_button');
                 unset($secret);

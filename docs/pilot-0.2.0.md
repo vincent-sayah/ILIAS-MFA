@@ -1,5 +1,7 @@
 # MultiFactorAuth 0.2.1 — pilote TOTP
 
+Document historique. Pour la version courante sur main, suivre le [guide 0.3.0](pilot-0.3.0.md).
+
 **Uniquement pour ILIAS 10.2 sur une VM isolée.** Cette version permet au compte
 administrateur système connecté d'enrôler et de tester son propre facteur TOTP.
 Ce facteur n'est pas utilisé pour les connexions ILIAS ; l'activation du plugin

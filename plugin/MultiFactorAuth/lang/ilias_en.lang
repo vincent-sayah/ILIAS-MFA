@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — TOTP pilot 0.2.1
+status_title#:#MultiFactorAuth — TOTP pilot 0.3.0
 activation_blocked#:#Development pilot only: this factor protects no ILIAS logins. Plugin activation is intentionally blocked.
 status_description#:#Enroll and test a TOTP factor in your test administration session. Existing ILIAS login methods are unchanged.
 pilot_denied#:#This pilot is restricted to the signed-in system administrator.
@@ -26,3 +26,8 @@ pilot_verify_button#:#Verify test code
 pilot_reset_button#:#Remove test factor
 pilot_reset_confirm#:#I confirm the removal of my test factor.
 pilot_code_label#:#Six-digit TOTP code
+pilot_qr_instructions#:#In your authenticator app, add an account by scanning this QR code. Then enter its six-digit code in the form.
+pilot_qr_alt#:#TOTP setup QR code. A manual setup alternative is available below.
+pilot_qr_unavailable#:#QR code unavailable. Use manual setup below.
+pilot_manual_toggle#:#I cannot scan the QR code: enter the key manually
+pilot_qr_confidential#:#Do not share the QR code or a screenshot of this page containing the secret.

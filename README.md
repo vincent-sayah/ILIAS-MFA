@@ -2,7 +2,7 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : phase 2 — pilote de développement 0.2.1 pour ILIAS 10.2.**
+**Statut : phase 2 — pilote de développement 0.3.0 pour ILIAS 10.2.**
 Le point d'extension natif permet désormais de tester l'enrôlement TOTP et la
 persistance chiffrée du facteur dans la configuration du plugin, pour le compte
 administrateur système connecté uniquement. Cette version ne propose aucun mode
@@ -42,7 +42,8 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 
 - [Architecture et points de sécurité à qualifier](docs/architecture.md)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
-- [Pilote 0.2.1 : mise à jour, installation et tests](docs/pilot-0.2.0.md)
+- [Pilote 0.3.0 : QR code local, mise à jour et tests](docs/pilot-0.3.0.md)
+- [Historique du pilote 0.2.1](docs/pilot-0.2.0.md)
 - [Installation et tests du prototype historique 0.1.1](docs/installation-dev.md)
 
 Le module TOTP utilise OTPHP et le stockage chiffré libsodium. Les tests de
@@ -50,7 +51,11 @@ la version 0.1.1 (22 contrôles) ont passé sur une VM ILIAS 10.2 avec PHP 8.3.
 La version 0.2.0 ajoute les tests du pilote et une adaptation à la base du
 client ILIAS. La 0.2.1 corrige le motif de validation HTML du code TOTP :
 le moteur de templates ILIAS peut interpréter les accolades du quantificateur
-comme une variable. La validation côté serveur reste inchangée. Voir le guide
-pour déployer et poursuivre les tests fonctionnels.
+comme une variable. Les tests fonctionnels de la 0.2.1 ont été validés sur la VM
+de test le 23 décembre 2026 (enrôlement, vérification, rejeu, persistance).
+La 0.3.0 ajoute le QR code PNG généré localement avec BaconQrCode et GD ;
+la configuration manuelle reste disponible. La qualification de lecture par
+une application Authenticator est à réaliser sur la VM. Le mode de connexion
+et le schéma SQL sont inchangés.
 
 Avant le développement de l'intégration, réaliser un instantané de la VM et prévoir un compte de test distinct du compte administrateur de secours. Ne jamais publier de clés, secrets TOTP, bases de données, identifiants réels ni configuration propre à un environnement.
