@@ -1,6 +1,6 @@
-status_title#:#MultiFactorAuth — 0.6.0-alpha1
-activation_blocked#:#Préparation uniquement : les politiques individuelles enregistrées ne sont pas encore appliquées à la connexion. Le raccord 0.5.0 reste limité à son compte pilote.
-status_description#:#Sélectionnez un compte local de test, enrôlez son facteur TOTP et préparez sa politique MFA individuelle. Réservé à la VM de qualification.
+status_title#:#MultiFactorAuth — 0.6.0-alpha2
+activation_blocked#:#Le mode AuthenticationHook reste inactif. Le raccord des politiques individuelles est géré séparément en maintenance.
+status_description#:#Sélectionnez un compte local de test pour gérer sa politique MFA individuelle. Réservé à la VM de qualification.
 pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.
 pilot_unavailable#:#Pilote indisponible. Vérifiez la clé de chiffrement, les dépendances, les permissions et la mise à jour du plugin.
 pilot_schema_missing#:#La table de stockage est absente. Exécutez la mise à jour du plugin dans l’administration ILIAS.
@@ -34,7 +34,7 @@ pilot_qr_confidential#:#Ne partagez ni le QR code ni une capture de cette page c
 core_restore_required#:#Le cœur ILIAS n’a pas pu être reconnu comme restauré. Exécutez la commande de maintenance restore du plugin, vérifiez son résultat, puis relancez la mise à jour ou la désinstallation.
 pilot_target_label#:#Compte sélectionné
 pilot_target_unavailable#:#Compte introuvable ou non éligible : seuls les comptes locaux actifs non administrateurs sont autorisés.
-login_maintenance_active#:#Transaction de raccord au cœur présente. L’enrôlement, la réinitialisation et la désinstallation sont suspendus jusqu’à la restauration vérifiée.
+login_maintenance_active#:#Raccord absent, ancien ou incohérent : la configuration est bloquée jusqu’à la restauration vérifiée.
 policy_users#:#Gestion des utilisateurs
 policy_login_label#:#Identifiant ILIAS
 policy_select#:#Sélectionner le compte
@@ -52,3 +52,12 @@ policy_confirm#:#Je confirme cette modification de la politique préparatoire.
 policy_saved#:#Politique enregistrée. Elle ne modifie pas encore la connexion ILIAS.
 policy_change_rejected#:#Politique non modifiée : facteur confirmé requis, état modifié depuis l’affichage ou demande non valide. Rechargez la page.
 policy_reset_blocked#:#Retirez d’abord l’obligation MFA prévue avant de supprimer ce facteur.
+policy_live#:#Politiques MFA individuelles appliquées à la connexion. Les changements prennent effet lors de la prochaine vérification de session.
+policy_preparation#:#Cœur original : les politiques sont enregistrées mais ne sont pas appliquées à la connexion.
+policy_active_label#:#MFA obligatoire
+policy_rescue_label#:#Compte de secours exclu du raccord
+policy_factor_maintenance#:#L’enrôlement, le test et la suppression du facteur sont suspendus pendant ce pilote actif. Restaurez le cœur pour ces opérations.
+policy_confirm_live#:#Je confirme cette modification de la politique MFA. Elle peut invalider une session en cours.
+policy_enable_live#:#Rendre le MFA obligatoire
+policy_disable_live#:#Désactiver l’obligation MFA
+policy_saved_live#:#Politique enregistrée. Elle sera vérifiée à la prochaine requête ou connexion.
