@@ -42,10 +42,12 @@ class PolicyStructureTest(unittest.TestCase):
         gui = read("plugin/MultiFactorAuth/classes/class.ilMultiFactorAuthConfigGUI.php")
         self.assertTrue(set(re.findall(r"['\"](policy_[a-z_]+)['\"]", gui)) <= fr | {"policy_enable", "policy_disable"})
 
-    def test_no_login_enforcement_in_alpha(self):
+    def test_legacy_and_active_policy_are_separate(self):
         # The scope of the existing validated login bridge is unchanged.
         self.assertNotIn("SqlUserPolicyStore", read("plugin/MultiFactorAuth/runtime/bridge.php"))
         self.assertIn("@UID@", read("plugin/MultiFactorAuth/maintenance/login_recipe_102.py"))
+        self.assertIn("SqlUserPolicyStore", read("plugin/MultiFactorAuth/runtime/policy_bridge.php"))
+        self.assertIn("configurationState()", read("plugin/MultiFactorAuth/classes/class.ilMultiFactorAuthConfigGUI.php"))
         self.assertIn("MFA prévu (non appliqué)", read("plugin/MultiFactorAuth/lang/ilias_fr.lang"))
         self.assertIn("mfa_required = 0", read("plugin/MultiFactorAuth/classes/class.ilMfa10FactorStore.php"))
 
