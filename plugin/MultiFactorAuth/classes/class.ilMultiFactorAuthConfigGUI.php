@@ -27,9 +27,7 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
         }
 
         $text = fn(string $key): string => $this->escape($plugin->txt($key));
-        $content = '<h2>' . $text('status_title') . '</h2>'
-            . '<div class="alert alert-warning">' . $text('activation_blocked') . '</div>'
-            . '<p>' . $text('status_description') . '</p>';
+        $content = '<h2>' . $text('status_title') . '</h2>';
 
         // The parent plugin GUI checks read access, not necessarily
         // administration privilege. Restrict changes to system administrators.
@@ -46,11 +44,21 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
         }
 
         try {
-            $plugin->assertRestoredForConfiguration();
+            $configuration = $plugin->configurationState();
+            $active = $configuration['active'];
+            $rescue = $configuration['rescue'];
+            $epoch = $configuration['epoch'];
         } catch (Throwable $exception) {
             $DIC['tpl']->setContent('<h2>' . $text('status_title') . '</h2>'
                 . '<div class="alert alert-warning">' . $text('login_maintenance_active') . '</div>');
             return;
+        }
+
+        $content .= '<div class="alert ' . ($active ? 'alert-info' : 'alert-warning') . '">'
+            . $text($active ? 'policy_live' : 'policy_preparation') . '</div>'
+            . '<p>' . $text('status_description') . '</p>';
+        if ($active) {
+            $content .= '<p>' . $text('policy_rescue_label') . ' : ID ' . $rescue . '</p>';
         }
 
         // The pilot intentionally uses the authenticated administration page;
@@ -68,15 +76,17 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             $content .= '<div class="alert alert-warning">' . $text('pilot_http_warning') . '</div>';
         }
 
-        // This iteration only PREPARES individual policies. Login still uses
-        // the independently qualified single-account 0.5.0 raccord.
+        // A verified policy deployment permits live policy changes.
+        // Enrollment, verification and reset stay in original-core mode.
         $root = dirname(__DIR__);
         $instance = (string) CLIENT_ID;
         $selectionPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
             && ($_POST['mfa_action'] ?? null) === 'select';
         try {
             require_once $root . '/src/PilotTarget.php';
-            require_once $root . '/src/SqlUserPolicyStore.php';
+            if (!class_exists(\IliasMfa\SqlUserPolicyStore::class, false)) {
+                require_once $root . '/src/SqlUserPolicyStore.php';
+            }
             require_once $root . '/classes/class.ilMfa10PolicyAdmin.php';
             $db = $DIC->database();
             if (!$db->tableExists(ilMfa10FactorStore::TABLE)
@@ -89,14 +99,15 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             $selected = ilSession::get(self::SELECTOR_KEY);
             if (!is_array($selected) || ($selected['operator_id'] ?? null) !== $operatorId
                 || ($selected['client'] ?? null) !== $instance
+                || ($selected['epoch'] ?? null) !== $epoch
                 || !is_string($selected['csrf'] ?? null)) {
                 $selected = ['operator_id' => $operatorId, 'client' => $instance,
-                    'csrf' => bin2hex(random_bytes(32)), 'uid' => 0, 'login' => ''];
+                    'csrf' => bin2hex(random_bytes(32)), 'uid' => 0, 'login' => '', 'epoch' => $epoch];
                 // Migration convenience: use the former root selector as the
                 // initial selection only. It no longer authorizes admin writes.
                 try {
                     $initial = PilotTarget::load(self::TARGET_FILE);
-                    $candidate = $this->eligibleAccount($initial->userId, $operatorId);
+                    $candidate = $this->eligibleAccount($initial->userId, $operatorId, $rescue);
                     if ($candidate !== null && hash_equals($initial->login, $candidate)) {
                         $selected['uid'] = $initial->userId;
                         $selected['login'] = $candidate;
@@ -119,7 +130,7 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
                     ilSession::set(self::SESSION_KEY, []);
                     if (is_string($login) && trim($login) !== '' && strlen($login) <= 255) {
                         $uid = (int) ilObjUser::_loginExists(trim($login));
-                        $candidate = $this->eligibleAccount($uid, $operatorId);
+                        $candidate = $this->eligibleAccount($uid, $operatorId, $rescue);
                         if ($candidate !== null) {
                             $selected['uid'] = $uid;
                             $selected['login'] = $candidate;
@@ -133,11 +144,11 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             ilSession::set(self::SELECTOR_KEY, $selected);
             $content .= $this->selectionForm($plugin, $selected['csrf']);
             $userId = (int) ($selected['uid'] ?? 0);
-            $targetLogin = $this->eligibleAccount($userId, $operatorId);
+            $targetLogin = $this->eligibleAccount($userId, $operatorId, $rescue);
             if ($targetLogin === null || !is_string($selected['login'] ?? null)
                 || !hash_equals($selected['login'], $targetLogin)) {
                 ilSession::set(self::SESSION_KEY, []);
-                $DIC['tpl']->setContent($content . $this->accountOverview($plugin, $admin) . '<p>' . $text('policy_choose_account') . '</p>');
+                $DIC['tpl']->setContent($content . $this->accountOverview($plugin, $admin, $active) . '<p>' . $text('policy_choose_account') . '</p>');
                 return;
             }
         } catch (Throwable $exception) {
@@ -155,12 +166,14 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             || ($state['user_id'] ?? null) !== $userId
             || ($state['target_login'] ?? null) !== $targetLogin
             || ($state['instance'] ?? null) !== $instance
+            || ($state['epoch'] ?? null) !== $epoch
             || !is_string($state['csrf'] ?? null)) {
             $state = [
                 'operator_id' => $operatorId,
                 'user_id' => $userId,
                 'target_login' => $targetLogin,
                 'instance' => $instance,
+                'epoch' => $epoch,
                 'csrf' => bin2hex(random_bytes(32)),
                 'pending' => [],
                 'verify_count' => 0,
@@ -173,15 +186,18 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
                 $DIC['tpl']->setContent($content . '<p>' . $text('pilot_schema_missing') . '</p>');
                 return;
             }
-            require_once $root . '/vendor/mfa-otp-bootstrap.php';
-            $key = $this->loadKey();
             $store = new ilMfa10FactorStore($DIC->database());
             $policy = $policies->find($userId);
-            $totp = new TotpService();
-            $pilot = new PilotEnrollment($totp, new SecretCipher($key), $store);
-            unset($key);
-
-            if (!is_array($state['pending'] ?? null)
+            $pilot = null;
+            $totp = null;
+            if (!$active) {
+                require_once $root . '/vendor/mfa-otp-bootstrap.php';
+                $key = $this->loadKey();
+                $totp = new TotpService();
+                $pilot = new PilotEnrollment($totp, new SecretCipher($key), $store);
+                unset($key);
+            }
+            if ($pilot === null || !is_array($state['pending'] ?? null)
                 || !$pilot->isPendingValid($state['pending'], $instance, $userId, $now)) {
                 $state['pending'] = [];
             }
@@ -197,6 +213,9 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
                 } else {
                     // Invalidate the form token on every legitimate submission.
                     $state['csrf'] = bin2hex(random_bytes(32));
+                    if ($active && !in_array($action, ['policy_enable', 'policy_disable'], true)) {
+                        $message = 'policy_factor_maintenance';
+                    } else {
                     switch ($action) {
                         case 'begin':
                             if ($store->find($userId) !== null || $state['pending'] !== []) {
@@ -239,14 +258,31 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
                         case 'policy_enable':
                         case 'policy_disable':
                             $revision = $_POST['mfa_revision'] ?? null;
-                            if (!is_string($revision) || ($_POST['mfa_policy_confirm'] ?? null) !== 'yes'
-                                || !$policies->change($userId, $operatorId, $action === 'policy_enable',
+                            if (!is_string($revision) || ($_POST['mfa_policy_confirm'] ?? null) !== 'yes') {
+                                $message = 'policy_change_rejected';
+                                break;
+                            }
+                            if ($action === 'policy_enable') {
+                                // A confirmed factor must still be decryptable
+                                // with the current deployment key. Disable must
+                                // remain possible when that key is unavailable.
+                                $factor = $store->find($userId);
+                                if ($factor === null) {
+                                    $message = 'policy_change_rejected';
+                                    break;
+                                }
+                                $key = $this->loadKey();
+                                $secret = (new SecretCipher($key))->decrypt($factor['ciphertext'], $instance, $userId);
+                                sodium_memzero($secret);
+                                unset($key, $factor);
+                            }
+                            if (!$policies->change($userId, $operatorId, $action === 'policy_enable',
                                     $revision === '' ? null : $revision, $now)) {
                                 $message = 'policy_change_rejected';
                                 break;
                             }
                             $success = true;
-                            $message = 'policy_saved';
+                            $message = $active ? 'policy_saved_live' : 'policy_saved';
                             break;
                         case 'reset':
                             if (($policy['required'] ?? false)) {
@@ -267,6 +303,7 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
                         default:
                             $message = 'pilot_bad_request';
                     }
+                    }
                 }
             }
 
@@ -277,12 +314,16 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             $record = $store->find($userId);
             $policy = $policies->find($userId);
             $required = $policy['required'] ?? false;
-            $content .= '<p><strong>' . $text('policy_planned_label') . '</strong> : '
+            $content .= '<p><strong>' . $text($active ? 'policy_active_label' : 'policy_planned_label') . '</strong> : '
                 . $text($required ? 'policy_yes' : 'policy_no') . '</p>';
             if ($required || $record !== null) {
-                $content .= $this->policyForm($plugin, $state['csrf'], $required, $policy['revision'] ?? '');
+                $content .= $this->policyForm($plugin, $state['csrf'], $required, $policy['revision'] ?? '', $active);
             }
-            if ($record !== null) {
+            if ($active) {
+                $content .= '<p><strong>' . $text('policy_factor_label') . '</strong> : '
+                    . $text($record !== null ? 'policy_yes' : 'policy_no') . '</p>'
+                    . '<p>' . $text('policy_factor_maintenance') . '</p>';
+            } elseif ($record !== null) {
                 $state['pending'] = [];
                 $content .= '<h3>' . $text('pilot_enrolled') . '</h3><p>'
                     . $text('pilot_wait_new_code') . '</p>'
@@ -329,7 +370,7 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             ilSession::set(self::SESSION_KEY, $state);
         }
         try {
-            $content .= $this->accountOverview($plugin, $admin);
+            $content .= $this->accountOverview($plugin, $admin, $active);
         } catch (Throwable $e) {
             $content .= '<p>' . $text('pilot_unavailable') . '</p>';
         }
@@ -337,10 +378,10 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
     }
 
     /** Return the canonical login of an eligible active non-admin account. */
-    private function eligibleAccount(int $uid, int $operatorId): ?string
+    private function eligibleAccount(int $uid, int $operatorId, int $rescue = 0): ?string
     {
         global $DIC;
-        if ($uid <= 0 || $uid === $operatorId || $uid === (int) ANONYMOUS_USER_ID
+        if ($uid <= 0 || $uid === $operatorId || $uid === $rescue || $uid === (int) ANONYMOUS_USER_ID
             || $DIC->rbac()->review()->isAssigned($uid, (int) SYSTEM_ROLE_ID)) {
             return null;
         }
@@ -368,7 +409,7 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             . $text('policy_select') . '</button></p></form>';
     }
 
-    private function accountOverview(ilMultiFactorAuthPlugin $plugin, ilMfa10PolicyAdmin $admin): string
+    private function accountOverview(ilMultiFactorAuthPlugin $plugin, ilMfa10PolicyAdmin $admin, bool $active): string
     {
         $text = fn(string $key): string => $this->escape($plugin->txt($key));
         $rows = $admin->listedAccounts();
@@ -380,7 +421,7 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             . '<table class="table table-striped"><thead><tr>'
             . '<th scope="col">' . $text('policy_login_label') . '</th>'
             . '<th scope="col">' . $text('policy_factor_label') . '</th>'
-            . '<th scope="col">' . $text('policy_planned_label') . '</th></tr></thead><tbody>';
+            . '<th scope="col">' . $text($active ? 'policy_active_label' : 'policy_planned_label') . '</th></tr></thead><tbody>';
         foreach ($rows as $row) {
             $html .= '<tr><th scope="row">' . $this->escape((string) $row['login']) . ' (ID '
                 . (int) $row['usr_id'] . ')</th><td>'
@@ -390,7 +431,7 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
         return $html . '</tbody></table></div>';
     }
 
-    private function policyForm(ilMultiFactorAuthPlugin $plugin, string $csrf, bool $required, string $revision): string
+    private function policyForm(ilMultiFactorAuthPlugin $plugin, string $csrf, bool $required, string $revision, bool $active): string
     {
         global $DIC;
         $text = fn(string $key): string => $this->escape($plugin->txt($key));
@@ -399,9 +440,9 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             . '<input type="hidden" name="mfa_revision" value="' . $this->escape($revision) . '">'
             . '<input type="hidden" name="mfa_action" value="' . ($required ? 'policy_disable' : 'policy_enable') . '">'
             . '<p><label><input type="checkbox" name="mfa_policy_confirm" value="yes" required> '
-            . $text('policy_confirm') . '</label></p>'
+            . $text($active ? 'policy_confirm_live' : 'policy_confirm') . '</label></p>'
             . '<p><button class="btn btn-default" type="submit" name="cmd[configure]" value="1">'
-            . $text($required ? 'policy_disable' : 'policy_enable') . '</button></p></form>';
+            . $text($active ? ($required ? 'policy_disable_live' : 'policy_enable_live') : ($required ? 'policy_disable' : 'policy_enable')) . '</button></p></form>';
     }
 
     private function loadKey(): string
