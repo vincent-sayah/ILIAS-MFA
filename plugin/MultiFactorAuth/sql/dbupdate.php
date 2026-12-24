@@ -22,3 +22,13 @@ CREATE TABLE IF NOT EXISTS auth_authhk_mfa10_login_chal (
     state_blob VARCHAR(2048) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     PRIMARY KEY (usr_id)
 ) ENGINE=InnoDB;
+
+<#4>
+CREATE TABLE IF NOT EXISTS auth_authhk_mfa10_policy (
+    usr_id INT UNSIGNED NOT NULL,
+    mfa_required TINYINT UNSIGNED NOT NULL,
+    revision CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    changed_at BIGINT UNSIGNED NOT NULL,
+    changed_by INT UNSIGNED NOT NULL,
+    PRIMARY KEY (usr_id)
+) ENGINE=InnoDB;
