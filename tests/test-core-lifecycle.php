@@ -51,10 +51,13 @@ try {
     $plugin = new ilMultiFactorAuthPlugin();
 
     $verify = static function (bool $blocked) use ($plugin): void {
-        foreach (['testUpdate', 'testUninstall'] as $method) {
+        foreach (['testUpdate', 'testUninstall', 'assertRestoredForConfiguration'] as $method) {
             $result = null;
             try {
                 $result = $plugin->$method();
+                if ($method === 'assertRestoredForConfiguration') {
+                    $result = true;
+                }
             } catch (RuntimeException $exception) {
                 if (!$blocked || $exception->getMessage() !== 'core_restore_required') {
                     throw $exception;
