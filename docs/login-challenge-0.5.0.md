@@ -1,6 +1,8 @@
 # Préparation de MultiFactorAuth 0.5.0 — moteur du défi de connexion
 
-Ce jalon de développement ne change pas la version installable 0.4.1.
+Document historique de la préparation avant le raccord candidat 0.5.0.
+Voir [le guide de qualification actuel](pilot-0.5.0.md).
+À ce jalon de développement, la version installable était encore 0.4.1.
 Il ne crée ni session ILIAS ni table permanente, ne modifie aucun fichier du
 cœur et n'active pas le MFA. Ne pas déployer ces classes seules dans ILIAS.
 L'enrôlement ciblé 0.4.1 a été confirmé sur une VM mono-client avec
