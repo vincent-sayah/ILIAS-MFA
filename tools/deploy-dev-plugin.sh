@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the non-enforcing 0.6.0-alpha1 pilot to the isolated ILIAS 10.2 VM.
+# Deploy the 0.6.0-alpha2 pilot; policy integration is applied separately to the isolated ILIAS 10.2 VM.
 # Run the installed-dependency tests before copying; never modify ILIAS core.
 set -euo pipefail
 umask 022
@@ -27,7 +27,7 @@ if [[ -L "$target" ]]; then
 fi
 if [[ -e "$target" ]]; then
     [[ "$mode" == '--upgrade' && -f "$target/plugin.php" ]] || {
-        echo 'Le plugin existe déjà. Utiliser --upgrade pour les versions 0.1.1, 0.2.0, 0.2.1, 0.3.0, 0.4.0, 0.4.1, 0.5.0 ou 0.6.0-alpha1.' >&2; exit 3;
+        echo 'Le plugin existe déjà. Utiliser --upgrade pour les versions 0.1.1, 0.2.0, 0.2.1, 0.3.0, 0.4.0, 0.4.1, 0.5.0, 0.6.0-alpha1 ou 0.6.0-alpha2.' >&2; exit 3;
     }
     grep -Fq "\$id = 'mfa10';" "$target/plugin.php" &&
         { grep -Fq "\$version = '0.1.1';" "$target/plugin.php" ||
@@ -37,8 +37,9 @@ if [[ -e "$target" ]]; then
           grep -Fq "\$version = '0.4.0';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.4.1';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.5.0';" "$target/plugin.php" ||
-          grep -Fq "\$version = '0.6.0-alpha1';" "$target/plugin.php"; } || {
-        echo 'Seules les mises à jour 0.1.1, 0.2.0, 0.2.1, 0.3.0, 0.4.0, 0.4.1, 0.5.0 ou 0.6.0-alpha1 vers 0.6.0-alpha1 sont autorisées.' >&2; exit 3;
+          grep -Fq "\$version = '0.6.0-alpha1';" "$target/plugin.php" ||
+          grep -Fq "\$version = '0.6.0-alpha2';" "$target/plugin.php"; } || {
+        echo 'Seules les mises à jour 0.1.1, 0.2.0, 0.2.1, 0.3.0, 0.4.0, 0.4.1, 0.5.0, 0.6.0-alpha1 ou 0.6.0-alpha2 vers 0.6.0-alpha2 sont autorisées.' >&2; exit 3;
     }
 elif [[ "$mode" == '--upgrade' ]]; then
     echo 'Plugin à mettre à jour introuvable.' >&2
@@ -78,7 +79,7 @@ core_files=(
 )
 for file in "${core_files[@]}"; do
     [[ -r "$root/$file" ]] || { echo "Source du cœur introuvable : $file" >&2; exit 3; }
-    if grep -Eq 'MultiFactorAuth 0\.4\.0: reversible maintenance probe|MultiFactorAuth 0\.5\.0: scoped login qualification' "$root/$file"; then
+    if grep -Eq 'MultiFactorAuth 0\.4\.0: reversible maintenance probe|MultiFactorAuth 0\.5\.0: scoped login qualification|MultiFactorAuth 0\.6\.0-alpha2: individual policy qualification' "$root/$file"; then
         echo 'Correctif détecté : exécuter restore avant le déploiement.' >&2; exit 3
     fi
 done
@@ -94,6 +95,7 @@ python_bin="$(command -v python3 || command -v /usr/libexec/platform-python || t
 "$python_bin" -B "$repo/tests/test-multi-core-patch.py"
 "$php_bin" "$repo/tests/test-login-challenge.php"
 "$python_bin" -B "$repo/tests/test-user-policy-structure.py"
+"$python_bin" -B "$repo/tests/test-policy-recipe.py" --root "$root"
 "$php_bin" "$repo/tests/test-user-policy.php"
 
 echo '=== Validation des sources ==='
@@ -149,7 +151,7 @@ if ! mv -- "$stage" "$target"; then
     echo 'Déploiement interrompu ; vérifier les chemins, restaurer la sauvegarde si nécessaire.' >&2
     exit 4
 fi
-printf '\nPilote 0.6.0-alpha1 copié vers %s\n' "$target"
+printf '\nPilote 0.6.0-alpha2 copié vers %s\n' "$target"
 [[ -z "$backup" ]] || printf 'Ancienne version conservée hors du webroot : %s/MultiFactorAuth\n' "$backup"
 echo 'Avec umask 022, reconstruire les artefacts ILIAS, puis mettre à jour (ou installer) le plugin dans l’administration.'
-echo 'Ne pas activer le plugin. Le raccord au login reste non appliqué ; suivre le guide 0.6.0-alpha1. Les politiques sont préparatoires.'
+echo 'Ne pas activer le plugin. Le raccord au login reste non appliqué ; suivre le guide 0.6.0-alpha2 et policy_core.py.'
