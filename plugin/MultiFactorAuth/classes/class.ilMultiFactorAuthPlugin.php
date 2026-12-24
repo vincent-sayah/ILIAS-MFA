@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Admin-only TOTP pilot and preparatory individual policy (0.6.0-alpha1).
+ * Admin-only TOTP pilot and individual policy qualification (0.6.0-alpha2).
  *
  * This version deliberately exposes no authentication modes, does not
- * authenticate users, and cannot be activated. It is an installation probe,
- * not a security control.
+ * authenticate users through AuthenticationHook, and cannot be activated.
+ * The separate root-managed login integration is a qualification prototype.
  */
 final class ilMultiFactorAuthPlugin extends ilAuthPlugin
 {
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 0.6.0-alpha1: no alternate authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 0.6.0-alpha2: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -108,10 +108,68 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
         foreach ($paths as $path) {
             $source = @file_get_contents($root . $path);
             if ($source === false || str_contains($source, 'MultiFactorAuth 0.4.0: reversible maintenance probe')
-                || str_contains($source, 'MultiFactorAuth 0.5.0: scoped login qualification')) {
+                || str_contains($source, 'MultiFactorAuth 0.5.0: scoped login qualification')
+                || str_contains($source, 'MultiFactorAuth 0.6.0-alpha2: individual policy qualification')) {
                 throw new RuntimeException($this->txt('core_restore_required'));
             }
         }
+    }
+
+    /** Only an original core or a verified alpha2 deployment permits
+     * configuration. The active mode permits policy changes, not enrollment. */
+    public function configurationState(): array
+    {
+        try {
+            $this->requireRestoredCore();
+            return ['active' => false, 'rescue' => 0, 'epoch' => 'original'];
+        } catch (RuntimeException $e) {
+            // The old pilot or a partial deployment must remain blocked.
+        }
+        $root = dirname(__DIR__, 9);
+        $runtime = $root . '/.mfa-login-runtime';
+        $trusted = static function (string $path, bool $directory): bool {
+            $stat = @lstat($path);
+            return is_array($stat) && ($stat['mode'] & 0170000) === ($directory ? 0040000 : 0100000)
+                && $stat['uid'] === 0 && ($stat['mode'] & 0022) === 0
+                && ($directory || $stat['nlink'] === 1);
+        };
+        $modeFile = $runtime . '/policy-mode.json';
+        $bridge = $runtime . '/bridge.php';
+        if (!$trusted($root, true) || !$trusted($root . '/.mfa-core-patch', true)
+            || !$trusted($runtime, true) || !$trusted($modeFile, false) || !$trusted($bridge, false)) {
+            throw new RuntimeException($this->txt('core_restore_required'));
+        }
+        $raw = @file_get_contents($modeFile, false, null, 0, 4097);
+        if (!is_string($raw) || strlen($raw) > 4096) {
+            throw new RuntimeException($this->txt('core_restore_required'));
+        }
+        $mode = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
+        $paths = [
+            'components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php',
+            'components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontend.php',
+            'components/ILIAS/Authentication/classes/class.ilAuthSession.php',
+            'components/ILIAS/Init/classes/class.ilStartUpGUI.php',
+        ];
+        if (!is_array($mode) || ($mode['schema'] ?? null) !== 1
+            || !is_int($mode['rescue_user_id'] ?? null) || $mode['rescue_user_id'] <= 0
+            || $mode['rescue_user_id'] > 2147483647
+            || !is_string($mode['epoch'] ?? null) || preg_match('/\A[0-9a-f]{64}\z/', $mode['epoch']) !== 1
+            || !is_array($mode['patched'] ?? null) || count($mode['patched']) !== count($paths)
+            || !is_string($mode['bridge_sha256'] ?? null)
+            || !hash_equals($mode['bridge_sha256'], (string) @hash_file('sha256', $bridge))) {
+            throw new RuntimeException($this->txt('core_restore_required'));
+        }
+        foreach ($paths as $path) {
+            $file = $root . '/' . $path;
+            $source = @file_get_contents($file);
+            if (!$trusted($file, false) || !is_string($source)
+                || !str_contains($source, 'MultiFactorAuth 0.6.0-alpha2: individual policy qualification')
+                || !is_string($mode['patched'][$path] ?? null)
+                || !hash_equals($mode['patched'][$path], hash('sha256', $source))) {
+                throw new RuntimeException($this->txt('core_restore_required'));
+            }
+        }
+        return ['active' => true, 'rescue' => $mode['rescue_user_id'], 'epoch' => $mode['epoch']];
     }
 
     public function activate(): bool
