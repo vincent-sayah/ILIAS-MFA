@@ -1,6 +1,6 @@
-status_title#:#MultiFactorAuth — 0.6.0-alpha1
-activation_blocked#:#Preparation only: individual policies are not enforced at login yet. The 0.5.0 integration remains restricted to its pilot account.
-status_description#:#Select a local test account, enroll its TOTP factor and prepare its individual MFA policy. Qualification VM only.
+status_title#:#MultiFactorAuth — 0.6.0-alpha2
+activation_blocked#:#The AuthenticationHook mode remains inactive. Individual policy integration is managed separately in maintenance.
+status_description#:#Select a local test account to manage its individual MFA policy. Qualification VM only.
 pilot_denied#:#This pilot is restricted to the signed-in system administrator.
 pilot_unavailable#:#Pilot unavailable. Check the encryption key, dependencies, permissions and plugin update.
 pilot_schema_missing#:#The storage table is missing. Update the plugin in ILIAS administration.
@@ -34,7 +34,7 @@ pilot_qr_confidential#:#Do not share the QR code or a screenshot of this page co
 core_restore_required#:#The ILIAS core could not be verified as restored. Run the plugin maintenance restore command, verify the result, then retry update or uninstall.
 pilot_target_label#:#Selected account
 pilot_target_unavailable#:#Account not found or ineligible: only active non-administrator local accounts are allowed.
-login_maintenance_active#:#Core integration transaction present. Enrollment, resetting and uninstallation are suspended until verified restoration.
+login_maintenance_active#:#Missing, old or inconsistent integration: configuration is blocked until verified restoration.
 policy_users#:#User management
 policy_login_label#:#ILIAS login
 policy_select#:#Select account
@@ -52,3 +52,12 @@ policy_confirm#:#I confirm this change to the preparatory policy.
 policy_saved#:#Policy saved. ILIAS login is not changed yet.
 policy_change_rejected#:#Policy unchanged: confirmed factor required, state changed since display or invalid request. Reload the page.
 policy_reset_blocked#:#Remove the planned MFA requirement before deleting this factor.
+policy_live#:#Individual MFA policies are enforced at login. Changes take effect at the next session check.
+policy_preparation#:#Original core: policies are stored but not enforced at login.
+policy_active_label#:#Mandatory MFA
+policy_rescue_label#:#Recovery account excluded from integration
+policy_factor_maintenance#:#Factor enrollment, test and removal are suspended during this active pilot. Restore the core for these operations.
+policy_confirm_live#:#I confirm this MFA policy change. It may invalidate an existing session.
+policy_enable_live#:#Require MFA
+policy_disable_live#:#Disable MFA requirement
+policy_saved_live#:#Policy saved. It will be checked on the next request or login.
