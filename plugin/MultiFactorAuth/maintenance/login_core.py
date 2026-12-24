@@ -173,7 +173,10 @@ def apply(root, php):
     require(not os.path.lexists(os.path.join(root, RUNTIME)), 'Runtime résiduel : exécuter restore avant apply.')
     installed = os.path.join(root, PLUGIN, 'plugin.php')
     with open(installed, 'rb') as handle:
-        require(b"$version = '0.5.0';" in handle.read(), 'Installer et mettre à jour le plugin 0.5.0 avant apply.')
+        installed_source = handle.read()
+        require(any(version in installed_source for version in
+                    (b"$version = '0.5.0';", b"$version = '0.6.0-alpha1';")),
+                'Installer et mettre à jour le plugin compatible avant apply.')
     uid, login = selector()
     require(uid > 0, 'Compte pilote invalide.')
     m = manager(root, php, allow_new=True)
