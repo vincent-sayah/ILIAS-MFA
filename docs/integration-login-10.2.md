@@ -54,8 +54,8 @@ Le plugin demeure responsable de la logique MFA, du stockage des facteurs,
 de la politique et de l'interface d'enrôlement. Si un raccord au cœur est indispensable, il devra être limité, versionné et
 géré par le plugin, avec sauvegarde et restauration intégrales. La
 qualification commencera sur la VM 10.2 ; 10.12 est une seconde cible.
-Aucun patch n'est encore fourni et aucune modification du cœur n'est
-appliquée par le pilote.
+Aucun patch fonctionnel d'authentification n'est encore fourni et le
+déploiement du pilote ne modifie pas le cœur.
 
 La première cible est un seul compte local de test, distinct du compte
 administrateur de secours. La politique est configurable de façon explicite
@@ -151,17 +151,19 @@ Principes à respecter avant de livrer une intégration réelle :
    PHP-FPM, ni conférer de privilèges root à l'interface web. Si les hooks
    exécutés depuis le navigateur n'ont pas les droits nécessaires, demander
    l'exécution de la commande de maintenance ; ne pas annoncer un succès.
-6. Pour une installation multiclient, le code du cœur est partagé : ne pas
-   restaurer globalement tant qu'un autre client exige le raccord. Prévoir
-   la reprise après interruption, les mises à jour ILIAS et l'actualisation
-   d'OPcache, ainsi qu'une procédure de secours hors interface web.
+6. Le projet est limité aux installations mono-client (sans partage du
+   cœur entre clients). Prévoir la reprise après interruption, les mises à
+   jour ILIAS, l'actualisation d'OPcache et une procédure de secours hors
+   interface web.
 7. Une suppression manuelle du répertoire du plugin n'exécute pas son
    hook de désinstallation. Elle ne constitue pas une désinstallation
    correcte. La désactivation et la modification des politiques doivent
    être qualifiées pour éviter tout contournement silencieux.
 
-Ce mécanisme est une spécification de sécurité, pas encore une fonctionnalité
-implémentée ni une promesse de compatibilité en production.
+Le premier prototype du mécanisme (0.4.0), limité à une sonde inoffensive
+sur un fichier, est décrit dans [le guide de qualification](pilot-0.4.0.md).
+Il ne met pas en œuvre un raccord MFA réel et ne constitue pas une promesse
+de compatibilité en production.
 
 ## Qualification négative avant activation
 
