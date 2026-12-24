@@ -2,13 +2,15 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : pilote de qualification 0.5.0 candidat pour ILIAS 10.2 (mono-client).**
+**Statut : pilote 0.5.0-r1, neuf scénarios fonctionnels validés sur ILIAS 10.2 (mono-client).**
 Les composants PHP de défi, la réservation SQL et le gestionnaire de
 restauration multi-fichiers ont été validés isolément sur la VM. La
 recette versionnée 10.2 ajoute un raccord à la connexion locale ciblé
 sur un seul compte, avec application et restauration privilégiées
-depuis le dépôt. La qualification de ce raccord sur l'instance réelle
-reste à effectuer : ne pas considérer le MFA comme opérationnel.
+depuis le dépôt. La connexion avec second facteur et les neuf scénarios fonctionnels
+ont été validés sur la VM isolée le 24 décembre 2026. La qualification
+complète de sécurité, des autres chemins et de la 10.12 reste à effectuer ;
+le pilote n'est pas destiné à la production.
 Le mode AuthenticationHook est toujours inactif ; le déploiement du
 plugin ne modifie pas le cœur. Suivre le guide 0.5.0 de qualification.
 
@@ -48,7 +50,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
 - [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)
-- [Pilote 0.5.0 : raccord candidat, contrôles et retour arrière](docs/pilot-0.5.0.md)
+- [Pilote 0.5.0-r1 : raccord, recette fonctionnelle et retour arrière](docs/pilot-0.5.0.md)
 - [Historique de la préparation 0.5.0 : moteur du défi et preuve de session](docs/login-challenge-0.5.0.md)
 - [Pilote 0.4.0 : gestionnaire de correctifs réversibles et qualification](docs/pilot-0.4.0.md)
 - [Pilote 0.3.0 : QR code local, mise à jour et tests](docs/pilot-0.3.0.md)
