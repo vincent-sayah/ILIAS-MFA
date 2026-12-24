@@ -1,6 +1,6 @@
-status_title#:#MultiFactorAuth — TOTP pilot 0.5.0
-activation_blocked#:#The AuthenticationHook mode remains inactive. Pilot account integration is managed exclusively during maintenance.
-status_description#:#Enroll and test the local qualification account factor. The login integration is applied separately during maintenance.
+status_title#:#MultiFactorAuth — 0.6.0-alpha1
+activation_blocked#:#Preparation only: individual policies are not enforced at login yet. The 0.5.0 integration remains restricted to its pilot account.
+status_description#:#Select a local test account, enroll its TOTP factor and prepare its individual MFA policy. Qualification VM only.
 pilot_denied#:#This pilot is restricted to the signed-in system administrator.
 pilot_unavailable#:#Pilot unavailable. Check the encryption key, dependencies, permissions and plugin update.
 pilot_schema_missing#:#The storage table is missing. Update the plugin in ILIAS administration.
@@ -24,7 +24,7 @@ pilot_confirm_button#:#Confirm enrollment
 pilot_cancel_button#:#Cancel enrollment
 pilot_verify_button#:#Verify test code
 pilot_reset_button#:#Remove test factor
-pilot_reset_confirm#:#I confirm the removal of my test factor.
+pilot_reset_confirm#:#I confirm removal of the selected account factor.
 pilot_code_label#:#Six-digit TOTP code
 pilot_qr_instructions#:#In your authenticator app, add an account by scanning this QR code. Then enter its six-digit code in the form.
 pilot_qr_alt#:#TOTP setup QR code. A manual setup alternative is available below.
@@ -32,6 +32,23 @@ pilot_qr_unavailable#:#QR code unavailable. Use manual setup below.
 pilot_manual_toggle#:#I cannot scan the QR code: enter the key manually
 pilot_qr_confidential#:#Do not share the QR code or a screenshot of this page containing the secret.
 core_restore_required#:#The ILIAS core could not be verified as restored. Run the plugin maintenance restore command, verify the result, then retry update or uninstall.
-pilot_target_label#:#Local qualification account
-pilot_target_unavailable#:#Qualification account unavailable. Check the maintenance selector, account identity, activation and local authentication; no administrator factor will be changed.
+pilot_target_label#:#Selected account
+pilot_target_unavailable#:#Account not found or ineligible: only active non-administrator local accounts are allowed.
 login_maintenance_active#:#Core integration transaction present. Enrollment, resetting and uninstallation are suspended until verified restoration.
+policy_users#:#User management
+policy_login_label#:#ILIAS login
+policy_select#:#Select account
+policy_choose_account#:#Select a local test account to manage its factor and policy.
+policy_overview#:#Accounts with a factor or policy
+policy_overview_limit#:#First 50 accounts only. Select by login to find another account.
+policy_empty#:#No accounts recorded.
+policy_factor_label#:#Factor enrolled
+policy_planned_label#:#Planned MFA (not enforced)
+policy_yes#:#Yes
+policy_no#:#No
+policy_enable#:#Plan mandatory MFA
+policy_disable#:#Remove planned requirement
+policy_confirm#:#I confirm this change to the preparatory policy.
+policy_saved#:#Policy saved. ILIAS login is not changed yet.
+policy_change_rejected#:#Policy unchanged: confirmed factor required, state changed since display or invalid request. Reload the page.
+policy_reset_blocked#:#Remove the planned MFA requirement before deleting this factor.
