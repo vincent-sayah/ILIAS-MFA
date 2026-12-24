@@ -1,6 +1,6 @@
-status_title#:#MultiFactorAuth — 0.6.0-alpha2
+status_title#:#MultiFactorAuth — 0.6.1
 activation_blocked#:#The AuthenticationHook mode remains inactive. Individual policy integration is managed separately in maintenance.
-status_description#:#Select a local test account to manage its individual MFA policy. Qualification VM only.
+status_description#:#Manage individual MFA policies. Users enroll their own factors at sign-in.
 pilot_denied#:#This pilot is restricted to the signed-in system administrator.
 pilot_unavailable#:#Pilot unavailable. Check the encryption key, dependencies, permissions and plugin update.
 pilot_schema_missing#:#The storage table is missing. Update the plugin in ILIAS administration.
@@ -52,12 +52,20 @@ policy_confirm#:#I confirm this change to the preparatory policy.
 policy_saved#:#Policy saved. ILIAS login is not changed yet.
 policy_change_rejected#:#Policy unchanged: confirmed factor required, state changed since display or invalid request. Reload the page.
 policy_reset_blocked#:#Remove the planned MFA requirement before deleting this factor.
-policy_live#:#Individual MFA policies are enforced at login. Changes take effect at the next session check.
+policy_live#:#0.6.1 integration applied: individual policies take effect at login and session resume.
 policy_preparation#:#Original core: policies are stored but not enforced at login.
 policy_active_label#:#Mandatory MFA
 policy_rescue_label#:#Recovery account excluded from integration
-policy_factor_maintenance#:#Factor enrollment, test and removal are suspended during this active pilot. Restore the core for these operations.
+policy_factor_maintenance#:#Users enroll themselves at login; resetting a factor requires administrator identity verification.
 policy_confirm_live#:#I confirm this MFA policy change. It may invalidate an existing session.
 policy_enable_live#:#Require MFA
 policy_disable_live#:#Disable MFA requirement
 policy_saved_live#:#Policy saved. It will be checked on the next request or login.
+policy_setup_pending#:#Self-enrollment authorized. The account must register a factor at the next login.
+policy_setup_missing#:#Required factor missing without authorization. Login is denied; investigate before authorizing setup.
+policy_self_enrollment#:#The TOTP secret and recovery codes are shown only to the account holder. Administrators do not receive them.
+policy_reset_warning#:#This deletes the factor and all recovery codes, revokes prior proofs and requires new enrollment. Verify identity out of band before continuing.
+policy_authorize_warning#:#This requires MFA and authorizes setup after password validation. Verify identity and control of the credentials before continuing.
+policy_identity_confirm#:#I confirm that I verified the account holder’s identity and authorized this action.
+policy_reset_personal#:#Reset and require new enrollment
+policy_authorize_personal#:#Require MFA and authorize enrollment
