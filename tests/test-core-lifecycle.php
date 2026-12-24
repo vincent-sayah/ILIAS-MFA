@@ -95,6 +95,10 @@ try {
         file_put_contents($file, "<?php\n/* MultiFactorAuth 0.6.0-alpha2: individual policy qualification */\n");
         $verify(true);
     }
+    foreach (array_merge([$provider], $extra) as $file) {
+        file_put_contents($file, "<?php\n/* MultiFactorAuth 0.6.1: enrollment qualification */\n");
+        $verify(true);
+    }
     if (fileowner($root) === 0) {
         mkdir($root . '/.mfa-core-patch', 0700);
         mkdir($root . '/.mfa-login-runtime', 0755);
