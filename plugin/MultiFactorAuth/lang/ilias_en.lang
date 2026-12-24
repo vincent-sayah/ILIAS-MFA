@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — TOTP pilot 0.3.0
+status_title#:#MultiFactorAuth — TOTP pilot 0.4.0
 activation_blocked#:#Development pilot only: this factor protects no ILIAS logins. Plugin activation is intentionally blocked.
 status_description#:#Enroll and test a TOTP factor in your test administration session. Existing ILIAS login methods are unchanged.
 pilot_denied#:#This pilot is restricted to the signed-in system administrator.
@@ -31,3 +31,4 @@ pilot_qr_alt#:#TOTP setup QR code. A manual setup alternative is available below
 pilot_qr_unavailable#:#QR code unavailable. Use manual setup below.
 pilot_manual_toggle#:#I cannot scan the QR code: enter the key manually
 pilot_qr_confidential#:#Do not share the QR code or a screenshot of this page containing the secret.
+core_restore_required#:#The ILIAS core could not be verified as restored. Run the plugin maintenance restore command, verify the result, then retry update or uninstall.
