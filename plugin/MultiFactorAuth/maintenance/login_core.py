@@ -82,9 +82,10 @@ def copy_source(relative, dest, strict=True):
     os.chmod(dest, 0o644)
 
 
-def stage_runtime(dest, php, strict=True):
-    copy_source('plugin/MultiFactorAuth/runtime/bridge.php', os.path.join(dest, 'bridge.php'), strict)
-    for name in MODULES:
+def stage_runtime(dest, php, strict=True,
+                  bridge_source='plugin/MultiFactorAuth/runtime/bridge.php', extra_modules=()):
+    copy_source(bridge_source, os.path.join(dest, 'bridge.php'), strict)
+    for name in MODULES + list(extra_modules):
         relative = 'src/' + name + '.php'
         copy_source(relative, os.path.join(dest, relative), strict)
     for relative in ['classes/class.ilMfa10FactorStore.php', 'vendor/mfa-otp-bootstrap.php']:
