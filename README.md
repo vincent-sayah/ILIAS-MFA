@@ -41,6 +41,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 ## Documentation de développement
 
 - [Architecture et points de sécurité à qualifier](docs/architecture.md)
+- [Qualification de l’intégration MFA à la connexion ILIAS 10.2](docs/integration-login-10.2.md)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
 - [Pilote 0.3.0 : QR code local, mise à jour et tests](docs/pilot-0.3.0.md)
 - [Historique du pilote 0.2.1](docs/pilot-0.2.0.md)
