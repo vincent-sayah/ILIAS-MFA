@@ -61,9 +61,15 @@ final class ilMfa10FactorStore implements FactorStore
 
     public function remove(int $userId): void
     {
-        $this->db->manipulateF(
-            'DELETE FROM ' . self::TABLE . ' WHERE usr_id = %s',
+        // The separate policy row must not disappear as a side effect of
+        // removal. Refuse a stale reset when an administrator elected MFA.
+        if ($this->db->manipulateF(
+            'DELETE f FROM ' . self::TABLE . ' f LEFT JOIN auth_authhk_mfa10_policy p'
+            . ' ON p.usr_id = f.usr_id WHERE f.usr_id = %s'
+            . ' AND (p.usr_id IS NULL OR p.mfa_required = 0)',
             ['integer'], [$userId]
-        );
+        ) !== 1) {
+            throw new RuntimeException('Factor removal rejected.');
+        }
     }
 }
