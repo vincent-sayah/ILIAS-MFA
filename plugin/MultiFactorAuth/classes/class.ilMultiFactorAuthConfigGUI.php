@@ -217,6 +217,9 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             }
             $content .= '<p>' . $text('policy_self_enrollment') . '</p>';
         } catch (Throwable $exception) {
+            // Do not log the exception itself: native database errors may
+            // include SQL values such as encrypted factor or recovery data.
+            error_log('[ILIAS MFA 0.6.1] admin_policy_operation_failed');
             $content = '<h2>' . $text('status_title') . '</h2><p>' . $text('pilot_unavailable') . '</p>';
         } finally {
             ilSession::set(self::SESSION_KEY,$state);
