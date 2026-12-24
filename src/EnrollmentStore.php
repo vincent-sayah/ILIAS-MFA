@@ -44,21 +44,57 @@ final class EnrollmentStore
             . self::FACTOR . ' WHERE usr_id = %s' . ($lock ? ' FOR UPDATE' : ''), ['integer'], [$uid]));
     }
 
-    /** Do not continue without a real transaction. No nested callers. */
+    private function assertTransactionState(bool $active): void
+    {
+        $row = $this->db->fetchAssoc($this->db->query(
+            'SELECT @@session.autocommit AS mfa_autocommit, @@session.in_transaction AS mfa_in_transaction'));
+        if (!is_array($row) || !in_array($row['mfa_autocommit'] ?? null, [1,'1'], true)
+            || !in_array($row['mfa_in_transaction'] ?? null, [$active ? 1 : 0,$active ? '1' : '0'], true)) {
+            throw new RuntimeException('MFA transaction state invalid.');
+        }
+    }
+
+    /**
+     * ILIAS 10.2 ilDBPdoMySQL(InnoDB) deliberately reports
+     * supportsTransactions() = false, even on MariaDB InnoDB tables.
+     * Its public query/manipulate methods use the SAME PDO connection.
+     * Qualify only those exact adapters and MariaDB's session status;
+     * never start inside a caller's transaction (START would commit it).
+     * No DDL, connection changes, or arbitrary SQL in the work callback.
+     */
     private function transaction(callable $work): bool
     {
-        if (!$this->db->supportsTransactions() || !$this->db->beginTransaction()) {
-            throw new RuntimeException('MFA transaction unavailable.');
+        if (get_class($this->db) !== 'ilDBPdoMySQLInnoDB') {
+            throw new RuntimeException('MFA database adapter not qualified.');
         }
+        $this->assertTransactionState(false);
+        $engines = $this->db->fetchAssoc($this->db->query(
+            "SELECT COUNT(*) AS mfa_innodb FROM information_schema.TABLES"
+            . " WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' AND ENGINE='InnoDB'"
+            . " AND TABLE_NAME IN ('usr_data','" . self::POLICY . "','" . self::FACTOR . "','" . self::CHALLENGE . "')"));
+        if (!is_array($engines) || !in_array($engines['mfa_innodb'] ?? null, [4,'4'], true)) {
+            throw new RuntimeException('MFA InnoDB tables required.');
+        }
+        $this->assertTransactionState(false);
         try {
-            if (!$work()) {
-                if (!$this->db->rollback()) throw new RuntimeException('MFA rollback failed.');
-                return false;
-            }
-            if (!$this->db->commit()) throw new RuntimeException('MFA commit failed.');
-            return true;
+            $this->db->manipulate('START TRANSACTION READ WRITE');
+            $this->assertTransactionState(true);
+            $ok = $work();
+            $this->assertTransactionState(true);
+            $this->db->manipulate($ok ? 'COMMIT AND NO CHAIN NO RELEASE' : 'ROLLBACK AND NO CHAIN NO RELEASE');
+            $this->assertTransactionState(false);
+            return $ok;
         } catch (Throwable $e) {
-            $this->db->rollback();
+            // This connection was idle before START. Never roll back an
+            // outer transaction, and never treat an uncertain commit as OK.
+            try {
+                $this->db->manipulate('ROLLBACK AND NO CHAIN NO RELEASE');
+                $this->assertTransactionState(false);
+            } catch (Throwable $rollback) {
+                // Fixed diagnostic only; SQL errors can contain credentials.
+                error_log('[ILIAS MFA 0.6.1] transaction_rollback_unverified');
+                throw new RuntimeException('MFA rollback unverified.');
+            }
             throw $e;
         }
     }
