@@ -6,6 +6,39 @@ multi-utilisateurs déclarés par l'opérateur. Cette version conserve les
 anciens gestionnaires et recettes sans changement. Elle n'est pas stable
 ni homologuée pour un usage réel. ILIAS 10.12 reste à qualifier.
 
+### Correctif de qualification : transactions MariaDB
+
+L'API `supportsTransactions()` des pilotes officiels
+`ilDBPdoMySQL` et `ilDBPdoMySQLInnoDB` (tag ILIAS v10.2) retourne
+`false`. Le pilote 0.6.1 refusait donc toute autorisation ou confirmation
+d'enrôlement sur cette configuration malgré les tables InnoDB.
+Le correctif conserve les transactions atomiques : commandes SQL explicites
+sur la même connexion PDO native, vérification des quatre tables InnoDB,
+de l'autocommit et de l'état transactionnel avant/après. Seul l'adaptateur
+concret `ilDBPdoMySQLInnoDB` est accepté ; les transactions externes
+et autres adaptateurs sont refusés. Aucun changement de
+schéma ou nouvelle modification des fichiers du cœur. Le runtime et
+le plugin contiennent chacun une copie du stockage : les deux doivent
+être redéployés par restauration, préparation de mise à jour et nouvel
+`apply`. La version de plugin reste 0.6.1 (DB-Version 6).
+Le test PHP isolé simule le pilote natif annonçant `false`, les refus
+et le rollback ; le test MariaDB vérifie aussi les commandes SQL et
+l'état transactionnel sur des tables temporaires.
+
+Sur la VM isolée, qualifier aussi le véritable adaptateur PDO ILIAS
+avant de redéployer le correctif :
+
+```bash
+php tests/test-enrollment-native-mariadb.php /var/www/ilias --confirm-isolated-vm
+```
+
+Le test utilise exclusivement la connexion locale root par socket (sans
+mot de passe) et une nouvelle base fictive à nom aléatoire, ensuite
+supprimée. Il ne consulte pas la base ILIAS et ne demande jamais
+de modifier l'authentification MariaDB. Il vérifie l'autorisation,
+le refus d'une transaction externe, le rollback sur erreur SQL,
+la confirmation et la récupération via les vrais appels du stockage.
+
 ## Fonctionnement
 
 - L'administrateur sélectionne un compte local actif non administrateur
@@ -92,7 +125,7 @@ mysql ilias < tests/test-enrollment-mariadb.sql
 ```
 
 Le dernier script crée exclusivement des tables temporaires distinctes ;
-six contrôles doivent afficher OK. Ce n'est pas un test de concurrence.
+dix contrôles doivent afficher OK. Ce n'est pas un test de concurrence.
 
 ## 2. Contrôle avant application (lecture seule sur ILIAS)
 
