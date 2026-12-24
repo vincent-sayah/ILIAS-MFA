@@ -140,3 +140,6 @@ Prévoir un compte de secours explicite, traiter l'indisponibilité des
 politiques sans repli silencieux, lier les preuves à la révision et tester
 les changements concurrents. Le périmètre de la cible reste ILIAS 10.2 ;
 10.12 sera qualifiée séparément.
+
+L’opérateur a déclaré cette qualification administrative validée.
+La suite est décrite dans [le guide 0.6.0-alpha2](pilot-0.6.0-alpha2.md).
