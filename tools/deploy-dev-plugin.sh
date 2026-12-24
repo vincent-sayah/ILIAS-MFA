@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the non-enforcing 0.4.0 pilot to the isolated ILIAS 10.2 VM.
+# Deploy the non-enforcing 0.4.1 pilot to the isolated ILIAS 10.2 VM.
 # Run the installed-dependency tests before copying; never modify ILIAS core.
 set -euo pipefail
 umask 022
@@ -27,14 +27,15 @@ if [[ -L "$target" ]]; then
 fi
 if [[ -e "$target" ]]; then
     [[ "$mode" == '--upgrade' && -f "$target/plugin.php" ]] || {
-        echo 'Le plugin existe déjà. Utiliser --upgrade pour les versions 0.1.1, 0.2.0, 0.2.1 ou 0.3.0.' >&2; exit 3;
+        echo 'Le plugin existe déjà. Utiliser --upgrade pour les versions 0.1.1, 0.2.0, 0.2.1, 0.3.0 ou 0.4.0.' >&2; exit 3;
     }
     grep -Fq "\$id = 'mfa10';" "$target/plugin.php" &&
         { grep -Fq "\$version = '0.1.1';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.2.0';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.2.1';" "$target/plugin.php" ||
-          grep -Fq "\$version = '0.3.0';" "$target/plugin.php"; } || {
-        echo 'Seules les mises à jour 0.1.1, 0.2.0, 0.2.1 ou 0.3.0 vers 0.4.0 sont autorisées.' >&2; exit 3;
+          grep -Fq "\$version = '0.3.0';" "$target/plugin.php" ||
+          grep -Fq "\$version = '0.4.0';" "$target/plugin.php"; } || {
+        echo 'Seules les mises à jour 0.1.1, 0.2.0, 0.2.1, 0.3.0 ou 0.4.0 vers 0.4.1 sont autorisées.' >&2; exit 3;
     }
 elif [[ "$mode" == '--upgrade' ]]; then
     echo 'Plugin à mettre à jour introuvable.' >&2
@@ -42,7 +43,7 @@ elif [[ "$mode" == '--upgrade' ]]; then
 fi
 
 [[ -f "$repo/composer.lock" && -f "$repo/vendor/autoload.php" ]] || {
-    echo 'Dépendances absentes. Voir le guide 0.4.0 et exécuter Composer dans le dépôt ILIAS-MFA, pas dans ILIAS.' >&2; exit 2;
+    echo 'Dépendances absentes. Voir le guide 0.4.1 et exécuter Composer dans le dépôt ILIAS-MFA, pas dans ILIAS.' >&2; exit 2;
 }
 for package in "${packages[@]}"; do
     [[ -d "$repo/vendor/$package/src" && -f "$repo/vendor/$package/LICENSE" && -f "$repo/vendor/$package/composer.json" ]] || {
@@ -79,6 +80,7 @@ python_bin="$(command -v python3 || command -v /usr/libexec/platform-python || t
     --reference-file "$root/components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php" \
     --php "$php_bin"
 "$php_bin" "$repo/tests/test-core-lifecycle.php"
+"$php_bin" "$repo/tests/test-pilot-target.php"
 
 echo '=== Validation des sources ==='
 "$php_bin" "$repo/tests/check-plugin.php" "$root"
@@ -91,7 +93,7 @@ stage="$(mktemp -d "$root/.mfa-stage.XXXXXX")"
 trap '[[ ! -d "$stage" ]] || rm -rf -- "$stage"' EXIT
 cp -R -- "$source_dir/." "$stage/"
 mkdir -p -- "$stage/src"
-cp -- "$repo/src/"{FactorStore,TotpService,SecretCipher,PilotEnrollment,ProvisioningQr}.php "$stage/src/"
+cp -- "$repo/src/"{FactorStore,TotpService,SecretCipher,PilotEnrollment,ProvisioningQr,PilotTarget}.php "$stage/src/"
 for package in "${packages[@]}"; do
     mkdir -p -- "$stage/vendor/$package"
     cp -R -- "$repo/vendor/$package/src" "$stage/vendor/$package/"
@@ -131,7 +133,7 @@ if ! mv -- "$stage" "$target"; then
     echo 'Déploiement interrompu ; vérifier les chemins, restaurer la sauvegarde si nécessaire.' >&2
     exit 4
 fi
-printf '\nPilote 0.4.0 copié vers %s\n' "$target"
+printf '\nPilote 0.4.1 copié vers %s\n' "$target"
 [[ -z "$backup" ]] || printf 'Ancienne version conservée hors du webroot : %s/MultiFactorAuth\n' "$backup"
 echo 'Avec umask 022, reconstruire les artefacts ILIAS, puis mettre à jour (ou installer) le plugin dans l’administration.'
 echo 'Ne pas activer le plugin : le pilote ne protège pas les connexions ILIAS.'
