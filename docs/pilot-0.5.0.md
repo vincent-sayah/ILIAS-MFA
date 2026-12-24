@@ -217,3 +217,38 @@ systemctl start httpd
 Après restauration vérifiée, une mise à jour ou une désinstallation
 normale via ILIAS est de nouveau autorisée. Une désinstallation depuis
 le navigateur ne lance jamais une commande privilégiée.
+
+## Correctif runtime 0.5.0-r1 (schéma du compte natif)
+
+Le premier essai réel du raccord a rejeté le mot de passe correct avant
+l'affichage du formulaire TOTP. La requête de contexte interrogeait
+`passwd_type`, une propriété construite en mémoire par `ilObjUser::read()`
+dans ILIAS 10.2. Le runtime utilise désormais les colonnes persistantes
+`passwd_enc_type` et `passwd_salt` et les inclut dans la révision du compte.
+Des marqueurs techniques fixes `[ILIAS MFA 0.5.0-r1]` permettent de distinguer
+les échecs de contexte et de création du défi, sans données personnelles,
+secret, identifiant de session, mot de passe ni message d'exception.
+
+La version du plugin dans ILIAS reste 0.5.0 : seule la copie du runtime hors
+webroot change. Restaurer d'abord le raccord actif avec l'ancien gestionnaire
+(section 5), services arrêtés. Puis, avant d'appliquer à nouveau (section 3) :
+
+```bash
+cd /opt/ILIAS-MFA
+umask 022
+git pull --ff-only origin main
+mysql ilias < tests/test-login-account-schema.sql
+"$PYTHON_BIN" -B tests/test-login-account-schema.py
+"$PYTHON_BIN" plugin/MultiFactorAuth/maintenance/login_core.py \
+  check --root /var/www/ilias --php /usr/bin/php
+```
+
+Adapter le nom de la base si nécessaire. Le contrôle SQL ne lit aucune ligne
+utilisateur : il vérifie les noms de colonnes et prépare la requête sans
+l'exécuter. Attendu : `OK` et aucune erreur SQL. Exiger aussi le succès des
+contrôles Python/PHP. Aucune nouvelle migration, modification du mot de passe,
+réinstallation du plugin ou modification manuelle des fichiers du cœur. Le
+nouvel `apply` crée une nouvelle génération de politique ; tout ancien défi
+ou preuve est ainsi invalide. Tester en navigation privée. La qualification
+sur la VM reste obligatoire : le test Python du schéma est un contrôle statique
+et ne remplace ni MariaDB ni l'exécution PHP réelle.
