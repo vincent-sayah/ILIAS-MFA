@@ -2,10 +2,11 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : phase 3 — pilote de développement 0.4.0 pour ILIAS 10.2 (mono-client).**
+**Statut : phase 3 — pilote de développement 0.4.1 pour ILIAS 10.2 (mono-client).**
 Le point d'extension natif permet désormais de tester l'enrôlement TOTP et la
-persistance chiffrée du facteur dans la configuration du plugin, pour le compte
-administrateur système connecté uniquement. Cette version ne propose aucun mode
+persistance chiffrée du facteur dans la configuration du plugin, d'abord pour
+l'administrateur système, puis pour un compte local de qualification sélectionné
+en maintenance (0.4.1). Cette version ne propose aucun mode
 d'authentification et refuse explicitement l'activation du plugin. Elle ne
 constitue pas un MFA opérationnel. La 0.4.0 ajoute un gestionnaire de
 correctif réversible de test (commentaire PHP sans effet sur la connexion).
@@ -46,6 +47,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Qualification de l’intégration MFA à la connexion ILIAS 10.2, comparaison 10.12 et gestion réversible du cœur](docs/integration-login-10.2.md)
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
+- [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)
 - [Pilote 0.4.0 : gestionnaire de correctifs réversibles et qualification](docs/pilot-0.4.0.md)
 - [Pilote 0.3.0 : QR code local, mise à jour et tests](docs/pilot-0.3.0.md)
 - [Historique du pilote 0.2.1](docs/pilot-0.2.0.md)
