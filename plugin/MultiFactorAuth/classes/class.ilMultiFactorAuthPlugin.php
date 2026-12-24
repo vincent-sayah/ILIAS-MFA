@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Phase 3: admin-only TOTP pilot and reversible core-maintenance probe.
+ * Admin-only TOTP pilot and preparatory individual policy (0.6.0-alpha1).
  *
  * This version deliberately exposes no authentication modes, does not
  * authenticate users, and cannot be activated. It is an installation probe,
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 0.5.0: no alternate authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 0.6.0-alpha1: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -81,6 +81,12 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         $this->requireRestoredCore();
         return true;
+    }
+
+    /** Check from the configuration GUI as well as lifecycle hooks. */
+    public function assertRestoredForConfiguration(): void
+    {
+        $this->requireRestoredCore();
     }
 
     private function requireRestoredCore(): void
