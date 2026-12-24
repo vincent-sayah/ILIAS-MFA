@@ -168,3 +168,47 @@ qui contourne volontairement cette procédure de maintenance.
   et la désinstallation réelle restent à valider sur la VM.
 - Mono-client exclusivement. Ne pas utiliser sur un cœur partagé par
   plusieurs clients. Aucun patch de production n'est fourni.
+
+
+## Qualification réelle ILIAS 10.2 — 24 décembre 2026
+
+Sur la VM mono-client, le déploiement 0.4.0 a passé les 18 tests du
+gestionnaire (y compris le fichier officiel avec PHP CLI), la garde PHP
+des hooks, les contrôles TOTP/QR, la syntaxe et les tests avec l'API
+native ILIAS. Le test du raccord inoffensif a ensuite donné :
+
+- application : sauvegarde vérifiée, une seule empreinte différente sur
+  les dix relevées (ilAuthProviderDatabase.php) ;
+- répertoire de sauvegarde 0700, manifeste 0600 ;
+- redémarrage Apache et PHP-FPM réussi, portail accessible ;
+- désinstallation prématurée refusée dans l'interface, plugin toujours installé ;
+- restauration : contenu, droits, propriétaire et métadonnées vérifiés ;
+- état final sans transaction active, zéro différence sur les dix empreintes ;
+- redémarrage Apache et PHP-FPM réussi.
+
+Le propriétaire et les permissions des chemins du raccord avaient été
+ajustés avant l'essai, sans changement récursif. Les métadonnées restaurées
+sont celles sauvegardées au début de la transaction, après cet ajustement.
+La désinstallation complète après restauration n'a pas été effectuée,
+afin de poursuivre le développement avec le plugin installé.
+Cette validation ne porte pas sur un raccord MFA fonctionnel ni sur une
+instance ILIAS 10.12 complète.
+
+## Préparation de la 0.5.0
+
+Sur v10.2, ilAuthFrontend::handleAuthenticationSuccess applique les
+restrictions du compte avant de créer la session privilégiée.
+Le parcours standard de ilStartUpGUI doit distinguer un défi MFA en
+attente du succès natif qui redirige vers le portail. Une simple page
+après authentification ne suffit pas : ilAuthSession et la reprise de
+session doivent également être qualifiés, ainsi que les chemins
+alternatifs activés sur l'instance.
+
+Avant tout raccord fonctionnel, déterminer les méthodes autorisées,
+les éventuels accès non interactifs et un compte local actif de test,
+sans privilèges administrateur. Ne pas appliquer la politique au compte
+administrateur de secours ni à une population entière. Les facteurs
+du pilote administrateur ne sont pas promus en facteurs de connexion.
+Le mécanisme de maintenance actuel est qualifié pour un seul fichier ;
+une modification de plusieurs fichiers devra disposer d'un journal de
+transaction et d'un retour arrière cohérents avant toute activation.
