@@ -12,7 +12,7 @@ use RuntimeException;
  * no selected policy; an explicit disabled row retains its revision.
  * All writes are compare-and-set. The current ILIAS client owns the DB.
  *
- * In 0.6.0-alpha1 these records are preparatory only: no login reads them.
+ * In 0.6.0-alpha2 a verified policy deployment reads these records at login and resume.
  */
 final class SqlUserPolicyStore
 {
