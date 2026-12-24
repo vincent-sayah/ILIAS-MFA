@@ -41,7 +41,8 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 ## Documentation de développement
 
 - [Architecture et points de sécurité à qualifier](docs/architecture.md)
-- [Qualification de l’intégration MFA à la connexion ILIAS 10.2](docs/integration-login-10.2.md)
+- [Qualification de l’intégration MFA à la connexion ILIAS 10.2, comparaison 10.12 et gestion réversible du cœur](docs/integration-login-10.2.md)
+- [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
 - [Pilote 0.3.0 : QR code local, mise à jour et tests](docs/pilot-0.3.0.md)
 - [Historique du pilote 0.2.1](docs/pilot-0.2.0.md)
@@ -56,7 +57,8 @@ comme une variable. Les tests fonctionnels de la 0.2.1 ont été validés sur la
 de test le 23 décembre 2026 (enrôlement, vérification, rejeu, persistance).
 La 0.3.0 ajoute le QR code PNG généré localement avec BaconQrCode et GD ;
 la configuration manuelle reste disponible. La qualification de lecture par
-une application Authenticator est à réaliser sur la VM. Le mode de connexion
+une application Authenticator, la confirmation et le rejet du rejeu ont été
+validés sur la VM ILIAS 10.2 le 24 décembre 2026 après resynchronisation NTP. Le mode de connexion
 et le schéma SQL sont inchangés.
 
 Avant le développement de l'intégration, réaliser un instantané de la VM et prévoir un compte de test distinct du compte administrateur de secours. Ne jamais publier de clés, secrets TOTP, bases de données, identifiants réels ni configuration propre à un environnement.
