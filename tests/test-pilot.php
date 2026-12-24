@@ -88,4 +88,29 @@ for ($i = 0; $i < PilotEnrollment::MAX_ATTEMPTS; $i++) {
     $pilot->confirm($pending, $client, $userId, 'invalid', $t);
 }
 pilotCheck(!$pilot->isPendingValid($pending, $client, $userId, $t), 'limite des tentatives d’enrôlement');
+
+// Qualification account enrollment must be isolated from the earlier
+// administrator's pilot factor, including during reset.
+$operatorId = 501;
+$targetId = 502;
+$operatorPending = $pilot->begin($client, $operatorId, $t);
+$operatorCode = TOTP::createFromSecret(
+    $pilot->revealPending($operatorPending, $client, $operatorId, $t),
+    new InternalClock()
+)->at($t);
+pilotCheck($pilot->confirm($operatorPending, $client, $operatorId, $operatorCode, $t),
+    'facteur administrateur fictif enregistré');
+$operatorRecord = $store->find($operatorId);
+$targetPending = $pilot->begin($client, $targetId, $t);
+$targetCode = TOTP::createFromSecret(
+    $pilot->revealPending($targetPending, $client, $targetId, $t),
+    new InternalClock()
+)->at($t);
+pilotCheck($pilot->confirm($targetPending, $client, $targetId, $targetCode, $t),
+    'facteur distinct du compte de qualification enregistré');
+pilotCheck($store->find($operatorId) === $operatorRecord && $store->find($targetId) !== $operatorRecord,
+    'enrôlement du compte de qualification sans écrasement du facteur administrateur');
+$store->remove($targetId);
+pilotCheck($store->find($targetId) === null && $store->find($operatorId) === $operatorRecord,
+    'réinitialisation du compte de qualification sans suppression du facteur administrateur');
 echo "Tous les tests du pilote sont passés. Aucun compte ILIAS modifié.\n";
