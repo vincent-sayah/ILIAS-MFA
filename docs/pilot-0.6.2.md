@@ -1,6 +1,22 @@
 # MultiFactorAuth 0.6.2 — paramètres MFA personnels
 
-Candidat ILIAS 10.2 mono-client, authentification locale uniquement. Le 24 décembre 2026, les 15 scénarios fonctionnels de 0.6.1 ont été déclarés réussis sur la VM, notamment les huit codes de récupération, leur usage unique et le nouvel enrôlement après réinitialisation.
+Version fonctionnellement qualifiée sur ILIAS 10.2 mono-client, authentification locale uniquement. Le 24 décembre 2026, les 15 scénarios fonctionnels de 0.6.1 ont été déclarés réussis sur la VM, notamment les huit codes de récupération, leur usage unique et le nouvel enrôlement après réinitialisation.
+
+## Résultat de qualification — 25 décembre 2026
+
+Les contrôles PHP et MariaDB sur schéma fictif, les tests de non-régression et le déploiement ont réussi sur la VM ILIAS 10.2. L'opérateur a déclaré réussis les neuf scénarios fonctionnels suivants :
+
+- Connexion du compte de secours sans MFA.
+- Connexion des comptes MFA existants.
+- Présence de l'onglet MFA dans les paramètres personnels.
+- Activation autonome par un nouvel utilisateur local de test.
+- Enrôlement par QR code.
+- Affichage du nombre de codes de récupération restants.
+- Renouvellement des huit codes de récupération.
+- Rejet des anciens codes de récupération.
+- Respect des politiques administratives.
+
+Qualification fonctionnelle du périmètre de la version 0.6.2 : **9/9 réussis selon la recette opérateur**. Ne vaut pas homologation de sécurité ou autorisation de mise en production.
 
 ## Fonctionnalités
 
