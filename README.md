@@ -2,21 +2,19 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.6.2, qualification fonctionnelle réussie sur la VM ILIAS 10.2 mono-client (25 décembre 2026).**
+**Statut : 0.6.3, candidat à la qualification du journal d'audit MFA (ILIAS 10.2 mono-client).**
 La recette mono-compte 0.5.0-r1 a passé neuf scénarios, alpha2 onze tests
-multi-utilisateurs, puis 0.6.1 quinze scénarios fonctionnels d'enrôlement
-et récupération le 24 décembre 2026.
-0.6.2 ajoute la consultation du statut, l'activation volontaire pour un
-compte sans politique et le renouvellement des codes de récupération
-avec mot de passe et TOTP. Les quatre correctifs de connexion antérieurs
-restent identiques ; un cinquième correctif réversible permet l'onglet
-personnel. DB-Version 6 inchangée. AuthenticationHook reste inactif.
-Les contrôles PHP et MariaDB ont réussi sur la VM ; les neuf scénarios
-fonctionnels de la version 0.6.2 ont été déclarés réussis par l'opérateur.
-ILIAS 10.12, les accès alternatifs, le cycle complet d'installation et
-de désinstallation et l'audit de sécurité restent à qualifier. Cette
-version de développement n'est pas destinée à la production.
-Suivre le guide 0.6.2 avant toute intervention.
+multi-utilisateurs, puis 0.6.1 quinze scénarios fonctionnels le 24 décembre
+2026 et 0.6.2 neuf scénarios le 25 décembre 2026.
+0.6.3 ajoute un journal local des événements MFA (migration DB 7), un écran
+système-administrateur, des filtres UTC et un export CSV borné. Les cinq
+correctifs du cœur restent ceux de 0.6.2 ; AuthenticationHook reste inactif.
+Les nouveaux contrôles PHP, MariaDB et fonctionnels doivent être qualifiés
+sur la VM. ILIAS 10.12, les accès alternatifs, le cycle complet d'installation
+et désinstallation et l'audit de sécurité restent à qualifier. Cette version
+de développement n'est pas destinée à la production.
+
+Suivre le guide 0.6.3 avant toute intervention.
 
 ## Objectifs
 
@@ -54,6 +52,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
 - [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)
+- [Pilote 0.6.3 : journal d'audit, filtres, export CSV et maintenance](docs/pilot-0.6.3.md)
 - [Pilote 0.6.2 : paramètres personnels, renouvellement des codes et maintenance](docs/pilot-0.6.2.md)
 - [Pilote 0.6.1 : enrôlement individuel, récupération et maintenance](docs/pilot-0.6.1.md)
 - [Pilote 0.6.0-alpha2 : raccord individuel, qualification et restauration](docs/pilot-0.6.0-alpha2.md)
