@@ -19,7 +19,7 @@ final class EnrollmentStore
     public const FACTOR = 'auth_authhk_mfa10_totp';
     public const CHALLENGE = 'auth_authhk_mfa10_login_chal';
 
-    public function __construct(private readonly ilDBInterface $db) {}
+    public function __construct(private readonly ilDBInterface $db, private readonly ?AuditStore $journal = null) {}
 
     public function policy(int $uid, bool $lock = false): ?array
     {
@@ -108,6 +108,12 @@ final class EnrollmentStore
         catch (Throwable $e) {}
     }
 
+    private function record(string $event, int $uid, int $actor): void
+    {
+        self::audit($event,$uid,$actor);
+        if ($this->journal !== null) $this->journal->record($event,$uid,$actor,time());
+    }
+
     /** GUI has already checked native admin, local target and rescue exclusion.
      * Authorize/reset requires out-of-band identity verification by operator.
      * Reset preserves an obligatory policy and removes every old recovery code.
@@ -147,7 +153,7 @@ final class EnrollmentStore
             // challenges and proofs are invalidated by the new revision.
             return true;
         });
-        if ($ok) self::audit($action,$uid,$actor);
+        if ($ok) $this->record($action,$uid,$actor);
         return $ok;
     }
 
@@ -186,7 +192,7 @@ final class EnrollmentStore
                 ['text','integer','integer','integer','text'],
                 [bin2hex(random_bytes(32)),$now,$ctx->userId,$ctx->userId,$policy['revision']]) === 1;
         });
-        if ($ok) self::audit('enrolled',$ctx->userId,$ctx->userId);
+        if ($ok) $this->record('enrolled',$ctx->userId,$ctx->userId);
         return $ok;
     }
 
@@ -202,7 +208,7 @@ final class EnrollmentStore
             . ' WHERE usr_id=%s AND ciphertext=%s AND recovery_hashes=%s',
             ['text','integer','text','text'],
             [json_encode($next, JSON_THROW_ON_ERROR),$uid,$row['ciphertext'],$row['recovery_hashes']]) === 1;
-        if ($ok) self::audit('recovery_used',$uid,$uid);
+        if ($ok) $this->record('recovery_used',$uid,$uid);
         return $ok;
     }
 
@@ -246,7 +252,7 @@ final class EnrollmentStore
                 ['integer','integer','text','integer','integer','integer'],
                 [$uid,1,bin2hex(random_bytes(32)),$now,$uid,1]) === 1;
         });
-        if ($ok) self::audit('personal_authorize',$uid,$uid);
+        if ($ok) $this->record('personal_authorize',$uid,$uid);
         return $ok;
     }
 
@@ -289,7 +295,7 @@ final class EnrollmentStore
             return true;
         });
         if (!$ok) return null;
-        self::audit('personal_recovery_renewed',$uid,$uid);
+        $this->record('personal_recovery_renewed',$uid,$uid);
         return $codes;
     }
 }
