@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Root-only 0.6.3 audit qualification, exact ILIAS 10.2."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from core_patch import CorePatch, STATE, PatchError, lint_php, read_file, require, sync_dir, trusted
+from multi_core_patch import MultiCorePatch
+from personal_recipe_102 import recipe, PERSONAL
+from login_core import REPO, RUNTIME, PLUGIN, original_version, stopped, copy_source
+import personal_core as previous
+from enrollment_core import database_preflight as prior_database_preflight, validate_rescue_id
+
+BUNDLE_PREFIX = 'mfa063-102-'
+MODE_FILE = 'policy-mode.json'
+
+def config(root, rescue=None, new=False):
+    state = os.path.join(root, STATE)
+    if os.path.lexists(state):
+        trusted(state, directory=True, private=True)
+        path = os.path.join(state, 'manifest.json')
+        trusted(path, private=True)
+        manifest = json.loads(read_file(path).decode('utf-8'))
+        match = re.fullmatch(r'mfa063-102-([1-9][0-9]{0,9})-([0-9a-f]{64})', manifest.get('bundle', ''))
+        require(manifest.get('schema') == 2 and match is not None,
+                'Transaction différente : restaurer avec son gestionnaire d’origine (personal_core.py pour 0.6.2).')
+        uid, epoch = int(match[1]), match[2]
+        validate_rescue_id(uid)
+        return uid, epoch
+    if new:
+        validate_rescue_id(rescue)
+        return rescue, secrets.token_hex(32)
+    return 99, '0' * 64  # original file inspection only
+
+
+def manager(root, php, rescue=None, new=False):
+    uid, epoch = config(root, rescue, new)
+    bundle = BUNDLE_PREFIX + str(uid) + '-' + epoch
+    return MultiCorePatch(root, '10.2', bundle, recipe(uid, epoch), lambda p: lint_php(p, php)), uid, epoch
+
+
+def database_preflight(database, rescue):
+    prior_database_preflight(database,rescue)
+    mysql = shutil.which('mysql') or shutil.which('mariadb')
+    sql = (
+        "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()"
+        " AND TABLE_NAME='auth_authhk_mfa10_audit' AND ENGINE='InnoDB';"
+        "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()"
+        " AND TABLE_NAME='auth_authhk_mfa10_audit' AND ("
+        "(COLUMN_NAME='audit_id' AND DATA_TYPE='bigint' AND COLUMN_KEY='PRI' AND EXTRA='auto_increment') OR "
+        "(COLUMN_NAME='occurred_at' AND DATA_TYPE='bigint') OR "
+        "(COLUMN_NAME='event' AND DATA_TYPE='varchar' AND CHARACTER_MAXIMUM_LENGTH=40) OR "
+        "(COLUMN_NAME IN ('usr_id','actor_id') AND DATA_TYPE='int'));")
+    result = subprocess.run([mysql,'--batch','--skip-column-names','--raw',
+                            '--database',database,'--execute',sql],
+                            stdout=subprocess.PIPE,stderr=subprocess.PIPE,universal_newlines=True)
+    require(result.returncode == 0 and result.stdout.strip().splitlines() == ['1','5'],
+            'Migration 7 du journal MFA requise (table InnoDB et 5 colonnes).')
+    print('OK SQL : journal MFA, migration 7.',flush=True)
+
+
+def mode_document(root, specs, rescue, epoch, dest, originals=True):
+    mode = previous.mode_document(root,specs,rescue,epoch,dest,originals)
+    mode['schema'] = 3
+    mode['audit_store_sha256'] = hashlib.sha256(read_file(os.path.join(dest,'src/AuditStore.php'))).hexdigest()
+    return mode
+
+
+def stage_policy(dest, root, specs, rescue, epoch, php, strict=True):
+    previous.stage_policy(dest,root,specs,rescue,epoch,php,strict)
+    for source, relative in [
+        ('plugin/MultiFactorAuth/runtime/audit_bridge.php','bridge.php'),
+        ('plugin/MultiFactorAuth/runtime/audit_personal.php','personal.php'),
+        ('src/AuditStore.php','src/AuditStore.php'),
+    ]:
+        path = os.path.join(dest,relative)
+        copy_source(source,path,strict)
+        lint_php(path,php)
+    path = os.path.join(dest,MODE_FILE)
+    with open(path,'w',encoding='utf-8') as handle:
+        json.dump(mode_document(root,specs,rescue,epoch,dest),handle,sort_keys=True)
+        handle.flush()
+        os.fsync(handle.fileno())
+    sync_dir(dest)
+
+
+def verify_mode(root, specs, rescue, epoch):
+    runtime = os.path.join(root, RUNTIME)
+    trusted(runtime, directory=True)
+    actual = json.loads(read_file(os.path.join(runtime, MODE_FILE)).decode('utf-8'))
+    require(actual == mode_document(root, specs, rescue, epoch, runtime, originals=False),
+            'Descripteur du raccord ou runtime incohérent.')
+
+
+def check(root, php, database, rescue):
+    original_version(root)
+    require(not os.path.lexists(os.path.join(root, STATE)) and not os.path.lexists(os.path.join(root, RUNTIME)),
+            'Restaurez d’abord toute transaction active.')
+    database_preflight(database, rescue)
+    with tempfile.TemporaryDirectory(prefix='mfa-enrollment-check-') as tmp:
+        epoch = 'a' * 64
+        fixture_rescue = 99
+        specs = recipe(fixture_rescue, epoch)
+        shutil.copyfile(os.path.join(root, 'ilias_version.php'), os.path.join(tmp, 'ilias_version.php'))
+        for spec in specs:
+            original = read_file(os.path.join(root, spec.path))
+            spec.replacement(original)
+            dest = os.path.join(tmp, spec.path)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, 'wb') as handle:
+                handle.write(original)
+            os.chmod(dest, 0o644)
+            print('OK référence : ' + spec.path, flush=True)
+        m = MultiCorePatch(tmp, '10.2', 'mfa063-check', specs, lambda p: lint_php(p, php))
+        stage_policy(os.path.join(tmp, RUNTIME), tmp, specs, fixture_rescue, epoch, php, strict=False)
+        require(m.apply() == 'applied', 'Échec de l’application sur copie.')
+        verify_mode(tmp, specs, fixture_rescue, epoch)
+        print('OK : syntaxe PHP, application et descripteur sur copie.', flush=True)
+        load = ('require $argv[1] . "/vendor/composer/vendor/autoload.php"; '
+                'require $argv[2] . "/personal.php"; '
+                'if (!class_exists("ilMfa61Bridge", false) || !class_exists("ilMfa62Personal", false) || !method_exists("ILIAS\\Authentication\\Password\\LocalUserPasswordManager", "getEncoderFactory")) exit(1); '
+                'echo "OK : runtime individuel et autoloader ILIAS.\\n";')
+        require(subprocess.run([php, '-r', load, '--', root, os.path.join(tmp, RUNTIME)]).returncode == 0,
+                'Échec du chargement du raccord avec ILIAS.')
+        require(subprocess.run([php, os.path.join(REPO, 'tests/test-enrollment-bridge.php'), tmp]).returncode == 0,
+                'Échec du test du runtime dynamique.')
+        command = [php, os.path.join(REPO, 'tests/test-enrollment-native-session.php'), tmp, str(fixture_rescue)]
+        require(subprocess.run(command).returncode == 0, 'Échec du test du garde de session natif.')
+        require(subprocess.run([php,os.path.join(REPO,'tests/test-enrollment-store.php')]).returncode == 0,
+            'Échec du test de stockage / récupération.')
+        require(subprocess.run([php,os.path.join(REPO,"tests/test-personal-action.php")]).returncode == 0,
+                "Échec des contrôles du formulaire personnel.")
+        require(subprocess.run([php,os.path.join(REPO,"tests/test-audit.php")]).returncode == 0,
+                "Échec des contrôles du journal.")
+        m.restore()
+        require(m.status() == ['original'] * len(specs), 'Échec de restauration sur copie.')
+        print('OK : restauration de tous les originaux et métadonnées sur copie.')
+    print('OK : qualification isolée ; cœur et base ILIAS inchangés.')
+
+
+def apply(root, php, database, rescue):
+    stopped()
+    require(not os.path.lexists(os.path.join(root, STATE)), 'Transaction déjà active : restaurer avant apply.')
+    require(not os.path.lexists(os.path.join(root, RUNTIME)), 'Runtime résiduel : restaurer avant apply.')
+    installed = os.path.join(root, PLUGIN, 'plugin.php')
+    with open(installed, 'rb') as handle:
+        require(b"$version = '0.6.3';" in handle.read(), 'Installer et mettre à jour le plugin 0.6.3.')
+    database_preflight(database, rescue)
+    m, uid, epoch = manager(root, php, rescue, new=True)
+
+    def operation():
+        require(not os.path.lexists(m.state), 'Transaction concurrente.')
+        runtime = os.path.join(root, RUNTIME)
+        require(not os.path.lexists(runtime), 'Runtime déjà présent.')
+        m.status()
+        temporary = tempfile.mkdtemp(prefix='.mfa-login-stage-', dir=root)
+        try:
+            stage_policy(temporary, root, m.specs, uid, epoch, php)
+            os.rename(temporary, runtime)
+            sync_dir(root)
+            try:
+                result = m._apply()
+                verify_mode(root, m.specs, uid, epoch)
+            except BaseException:
+                if not os.path.lexists(m.state):
+                    shutil.rmtree(runtime)
+                    sync_dir(root)
+                raise
+            print('ILIAS 10.2 — politique, paramètres personnels et journal appliqués ; secours ID {}.'.format(uid))
+            print('État : ' + result)
+        finally:
+            if os.path.isdir(temporary):
+                shutil.rmtree(temporary)
+    CorePatch.locked(m, operation)
+
+
+def restore(root, php):
+    stopped()
+    m, _, _ = manager(root, php)
+
+    def operation():
+        result = m._restore()
+        runtime = os.path.join(root, RUNTIME)
+        if os.path.lexists(runtime):
+            trusted(runtime, directory=True)
+            archive = result if result != 'already-original' else tempfile.mkdtemp(prefix='.mfa-runtime-restored-', dir=root)
+            os.rename(runtime, os.path.join(archive, 'runtime'))
+            sync_dir(archive)
+            sync_dir(root)
+        print('ILIAS 10.2 — cœur original vérifié. État : ' + result)
+    CorePatch.locked(m, operation)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['check', 'status', 'apply', 'restore'])
+    parser.add_argument('--root', required=True)
+    parser.add_argument('--php', default='/usr/bin/php')
+    parser.add_argument('--database')
+    parser.add_argument('--rescue-user-id', type=int)
+    parser.add_argument('--confirm-isolated-vm', action='store_true')
+    args = parser.parse_args()
+    require(os.geteuid() == 0, 'Exécuter en root sur la VM de qualification.')
+    root = os.path.abspath(args.root)
+    require(root == os.path.realpath(root), 'Racine avec lien symbolique.')
+    original_version(root)
+    if args.action == 'check':
+        check(root, args.php, args.database, args.rescue_user_id)
+    elif args.action == 'apply':
+        require(args.confirm_isolated_vm, 'Validation explicite de la VM isolée requise.')
+        apply(root, args.php, args.database, args.rescue_user_id)
+    elif args.action == 'restore':
+        restore(root, args.php)
+    else:
+        m, uid, epoch = manager(root, args.php)
+        states = m.status()
+        print('ILIAS 10.2 : ' + ', '.join(states))
+        present = os.path.isdir(os.path.join(root, RUNTIME))
+        print('Runtime : ' + ('présent' if present else 'absent'))
+        if os.path.lexists(m.state):
+            require(all(s == 'patched' for s in states), 'Transaction mixte : restaurer avant de redémarrer.')
+            require(present, 'Runtime absent : restaurer.')
+            verify_mode(root, m.specs, uid, epoch)
+            print('Compte de secours : ID ' + str(uid))
+        else:
+            require(not os.path.lexists(os.path.join(root, RUNTIME)), 'Runtime orphelin : restaurer.')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (PatchError, OSError, ValueError, subprocess.SubprocessError) as error:
+        print('REFUS : ' + str(error), file=sys.stderr)
+        sys.exit(1)
