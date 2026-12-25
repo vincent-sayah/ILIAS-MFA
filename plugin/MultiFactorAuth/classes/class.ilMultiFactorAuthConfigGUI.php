@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use IliasMfa\EnrollmentStore;
+use IliasMfa\AuditStore;
 use IliasMfa\PilotTarget;
 
 /**
@@ -75,6 +76,34 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
         // User enrollment and verification take place exclusively at login.
         $root = dirname(__DIR__);
         $instance = (string) CLIENT_ID;
+        // A separate read-only view, reached only after the native admin guard.
+        // Audit requests return before any account-selection/policy processing.
+        $request = $DIC->http()->request();
+        $body = $request->getParsedBody();
+        $auditRequested = $request->getMethod() === 'POST' && is_array($body)
+            && array_key_exists('mfa_audit_action',$body);
+        try {
+            if (!class_exists(AuditStore::class,false)) require_once $root . '/src/AuditStore.php';
+            require_once $root . '/classes/class.ilMfa10AuditAdmin.php';
+            $url = $DIC->ctrl()->getFormAction($this,'configure');
+            $content .= ilMfa10AuditAdmin::navigation($plugin,$url);
+            $auditDb = $DIC->database();
+            if ($auditRequested) {
+                if (!$auditDb->tableExists(AuditStore::TABLE)) {
+                    $DIC['tpl']->setContent($content . '<p>' . $text('audit_unavailable') . '</p>');
+                    return;
+                }
+                $DIC['tpl']->setContent($content . ilMfa10AuditAdmin::render(
+                    $plugin,new AuditStore($auditDb),$body,$operatorId,$instance,$url,
+                    $DIC->ctrl()->getLinkTarget($this,'configure')));
+                return;
+            }
+        } catch (Throwable $e) {
+            if ($auditRequested) {
+                $DIC['tpl']->setContent($content . '<p>' . $text('audit_unavailable') . '</p>');
+                return;
+            }
+        }
         $selectionPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
             && ($_POST['mfa_action'] ?? null) === 'select';
         try {
@@ -85,7 +114,8 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             require_once $root . '/classes/class.ilMfa10PolicyAdmin.php';
             $db = $DIC->database();
             if (!$db->tableExists(ilMfa10FactorStore::TABLE)
-                || !$db->tableExists(\IliasMfa\SqlUserPolicyStore::TABLE)) {
+                || !$db->tableExists(\IliasMfa\SqlUserPolicyStore::TABLE)
+                || !$db->tableExists(AuditStore::TABLE)) {
                 $DIC['tpl']->setContent($content . '<p>' . $text('pilot_schema_missing') . '</p>');
                 return;
             }
@@ -93,7 +123,7 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
             if (!class_exists(EnrollmentStore::class, false)) {
                 require_once $root . '/src/EnrollmentStore.php';
             }
-            $policies = new EnrollmentStore($db);
+            $policies = new EnrollmentStore($db,new AuditStore($db));
             $selected = ilSession::get(self::SELECTOR_KEY);
             if (!is_array($selected) || ($selected['operator_id'] ?? null) !== $operatorId
                 || ($selected['client'] ?? null) !== $instance
