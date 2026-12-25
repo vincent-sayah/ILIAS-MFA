@@ -11,7 +11,7 @@ def read(path):
 class PolicyStructureTest(unittest.TestCase):
     def test_schema_is_additive(self):
         migration = read("plugin/MultiFactorAuth/sql/dbupdate.php")
-        self.assertEqual(re.findall(r"<#(\d+)>", migration), ["1", "2", "3", "4", "5", "6"])
+        self.assertEqual(re.findall(r"<#(\d+)>", migration), ["1", "2", "3", "4", "5", "6", "7"])
         step = migration.split("<#4>")[1].split("<#5>")[0]
         self.assertIn("CREATE TABLE IF NOT EXISTS auth_authhk_mfa10_policy", step)
         self.assertIn("PRIMARY KEY (usr_id)", step)
