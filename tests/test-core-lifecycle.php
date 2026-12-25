@@ -111,7 +111,7 @@ try {
         $runtime = $root . '/.mfa-login-runtime';
         $personalHashes = [];
         foreach (['personal_sha256'=>'/personal.php','personal_action_sha256'=>'/src/PersonalAction.php',
-            'enrollment_store_sha256'=>'/src/EnrollmentStore.php'] as $field=>$relative) {
+            'enrollment_store_sha256'=>'/src/EnrollmentStore.php','audit_store_sha256'=>'/src/AuditStore.php'] as $field=>$relative) {
             file_put_contents($runtime.$relative, "<?php\n// fixture\n");
             chmod($runtime.$relative,0644);
             $personalHashes[$field] = hash_file('sha256',$runtime.$relative);
@@ -123,7 +123,7 @@ try {
         }
         $epoch = str_repeat('a',64);
         $mode = $root . '/.mfa-login-runtime/policy-mode.json';
-        file_put_contents($mode, json_encode(['schema'=>2,'rescue_user_id'=>99,'epoch'=>$epoch,
+        file_put_contents($mode, json_encode(['schema'=>3,'rescue_user_id'=>99,'epoch'=>$epoch,
             'patched'=>$hashes,'bridge_sha256'=>hash_file('sha256',$bridge)] + $personalHashes, JSON_THROW_ON_ERROR));
         chmod($mode,0644);
         chmod($bridge,0644);
