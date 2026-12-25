@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — 0.6.2
+status_title#:#MultiFactorAuth — 0.6.3
 activation_blocked#:#The AuthenticationHook mode remains inactive. Individual policy integration is managed separately in maintenance.
 status_description#:#Manage individual MFA policies. Users enroll their own factors at sign-in.
 pilot_denied#:#This pilot is restricted to the signed-in system administrator.
@@ -52,7 +52,7 @@ policy_confirm#:#I confirm this change to the preparatory policy.
 policy_saved#:#Policy saved. ILIAS login is not changed yet.
 policy_change_rejected#:#Policy unchanged: confirmed factor required, state changed since display or invalid request. Reload the page.
 policy_reset_blocked#:#Remove the planned MFA requirement before deleting this factor.
-policy_live#:#0.6.2 integration applied: individual policies take effect at login and session resume.
+policy_live#:#0.6.3 integration applied: individual policies take effect at login and session resume.
 policy_preparation#:#Original core: policies are stored but not enforced at login.
 policy_active_label#:#Mandatory MFA
 policy_rescue_label#:#Recovery account excluded from integration
@@ -69,3 +69,35 @@ policy_authorize_warning#:#This requires MFA and authorizes setup after password
 policy_identity_confirm#:#I confirm that I verified the account holder’s identity and authorized this action.
 policy_reset_personal#:#Reset and require new enrollment
 policy_authorize_personal#:#Require MFA and authorize enrollment
+audit_title#:#MFA audit log
+audit_back#:#Back to account management
+audit_notice#:#Events since version 0.6.3; UTC dates, maximum search range 90 days. IDs refer to ILIAS accounts. The local log is not tamper-proof.
+audit_unavailable#:#Log unavailable or expired form. Check the migration and try again.
+audit_from#:#Start date (UTC)
+audit_to#:#Inclusive end date (UTC)
+audit_user#:#User ID (optional)
+audit_actor#:#Actor ID
+audit_event#:#Event
+audit_all#:#All events
+audit_filter#:#Filter / first page
+audit_export#:#Export results (CSV)
+audit_export_limit#:#Over 5,000 events: narrow the dates or filters to export the complete result.
+audit_empty#:#No event matches these filters.
+audit_id#:#Event ID
+audit_date#:#Date and time UTC
+audit_next#:#Next page
+audit_event_login_started#:#MFA challenge created
+audit_event_login_verified#:#Second factor verified
+audit_event_login_failed#:#MFA attempt rejected or error
+audit_event_login_cancelled#:#MFA challenge cancelled
+audit_event_session_issued#:#Session proof issued
+audit_event_enrollment_failed#:#Enrollment confirmation rejected
+audit_event_enrolled#:#Factor enrolled
+audit_event_recovery_used#:#Recovery code consumed
+audit_event_personal_authorize#:#Personal MFA activation
+audit_event_personal_recovery_renewed#:#Recovery codes renewed
+audit_event_authorize#:#Enrollment authorized by administrator
+audit_event_enable#:#MFA required by administrator
+audit_event_disable#:#MFA disabled by administrator
+audit_event_reset#:#Factor reset by administrator
+audit_event_audit_export#:#Audit export
