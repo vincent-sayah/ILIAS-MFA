@@ -1,6 +1,6 @@
 # MultiFactorAuth 0.6.3 — journal d'audit MFA
 
-Candidat à qualifier pour ILIAS 10.2 mono-client, authentification locale.
+Qualification fonctionnelle confirmée pour ILIAS 10.2 mono-client, authentification locale, le 25 décembre 2026.
 La qualification fonctionnelle 0.6.2 (9/9) a été confirmée le 25 décembre 2026.
 
 ## Événements et données
@@ -123,6 +123,31 @@ redémarrage de php-fpm puis httpd. Si erreur, arrêter et restaurer.
 7. Vérifier les neuf scénarios 0.6.2 essentiels, en particulier le
    nouvel onglet et les comptes précédemment protégés.
 8. Ne pas envoyer de données réelles ou de secrets dans les captures.
+
+## Résultats de qualification — 25 décembre 2026
+
+Sur la VM ILIAS 10.2, l'opérateur a confirmé le succès des tests PHP et
+MariaDB natifs, du contrôle du raccord avant application et des 14 scénarios
+fonctionnels suivants :
+
+- [x] Connexion du compte de secours root sans MFA.
+- [x] Connexion des quatre comptes protégés.
+- [x] Accès administrateur au journal d'audit.
+- [x] Enregistrement d'un code TOTP incorrect.
+- [x] Enregistrement d'une validation TOTP réussie.
+- [x] Enregistrement d'une annulation du défi MFA.
+- [x] Enregistrement d'un enrôlement.
+- [x] Enregistrement de l'utilisation d'un code de récupération.
+- [x] Enregistrement du renouvellement des codes de récupération.
+- [x] Traçabilité des actions administratives.
+- [x] Filtrage par utilisateur, événement et période.
+- [x] Export CSV.
+- [x] Refus d'accès au journal pour un utilisateur ordinaire.
+- [x] Absence de secrets dans le journal et le CSV.
+
+Ce résultat repose sur le compte rendu de l'opérateur sur sa VM. Il ne
+constitue pas une homologation, une vérification d'absence de contournement
+sur les autres méthodes d'authentification ni une qualification 10.12.
 
 ## Restauration
 
