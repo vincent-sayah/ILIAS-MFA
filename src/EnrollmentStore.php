@@ -101,7 +101,8 @@ final class EnrollmentStore
 
     public static function audit(string $event, int $uid, int $actor = 0): void
     {
-        if (!in_array($event, ['enable','disable','authorize','reset','enrolled','recovery_used','login_verified'], true)) return;
+        if (!in_array($event, ['enable','disable','authorize','reset','enrolled','recovery_used','login_verified',
+            'personal_authorize','personal_recovery_renewed'], true)) return;
         // Best effort, fixed event names and numeric IDs only.
         try { error_log('[ILIAS MFA 0.6.1] ' . $event . ' uid=' . $uid . ' actor=' . $actor); }
         catch (Throwable $e) {}
@@ -203,5 +204,92 @@ final class EnrollmentStore
             [json_encode($next, JSON_THROW_ON_ERROR),$uid,$row['ciphertext'],$row['recovery_hashes']]) === 1;
         if ($ok) self::audit('recovery_used',$uid,$uid);
         return $ok;
+    }
+
+    /** Personal display contains no secret, ciphertext, or recovery digest. */
+    public function personalStatus(int $uid): array
+    {
+        $policy = $this->policy($uid);
+        $factor = $this->factor($uid);
+        $hashes = [];
+        if ($factor !== null && ($factor['recovery_hashes'] ?? null) !== '') {
+            $hashes = json_decode($factor['recovery_hashes'], true, 16, JSON_THROW_ON_ERROR);
+            if (!is_array($hashes) || !RecoveryCodes::validHashes($hashes)) {
+                throw new RuntimeException('Invalid recovery record.');
+            }
+        }
+        return ['policy' => $policy, 'enrolled' => $factor !== null, 'remaining' => count($hashes)];
+    }
+
+    private function personalAccount(int $uid): ?array
+    {
+        return $this->db->fetchAssoc($this->db->queryF(
+            'SELECT login, passwd, passwd_enc_type, passwd_salt, active, auth_mode FROM usr_data WHERE usr_id=%s FOR UPDATE',
+            ['integer'], [$uid]));
+    }
+
+    /**
+     * Explicit opt-in only for an account without any policy or factor.
+     * An admin's disabled policy is not overridden. The caller must reserve
+     * an attempt and prove the current native password on the locked row.
+     * The existing login enrollment is then mandatory; no session grant.
+     */
+    public function personalAuthorize(int $uid, int $now, callable $verifyAccount): bool
+    {
+        if ($uid <= 0 || $now <= 0) return false;
+        $ok = $this->transaction(function () use ($uid,$now,$verifyAccount): bool {
+            if ($this->policy($uid,true) !== null || $this->factor($uid,true) !== null) return false;
+            $account = $this->personalAccount($uid);
+            if ($account === null || !$verifyAccount($account)) return false;
+            return $this->db->manipulateF('INSERT INTO ' . self::POLICY
+                . ' (usr_id,mfa_required,revision,changed_at,changed_by,setup_allowed) VALUES (%s,%s,%s,%s,%s,%s)',
+                ['integer','integer','text','integer','integer','integer'],
+                [$uid,1,bin2hex(random_bytes(32)),$now,$uid,1]) === 1;
+        });
+        if ($ok) self::audit('personal_authorize',$uid,$uid);
+        return $ok;
+    }
+
+    /** Renew only recovery codes (not TOTP secret or policy). The password,
+     * live session proof and unused TOTP must be checked before the atomic
+     * update. Never return plaintext codes unless COMMIT was confirmed.
+     */
+    public function personalRenew(int $uid, string $instance, string $expected, string $code,
+        int $now, SecretCipher $cipher, TotpService $totp, RecoveryCodes $recovery,
+        callable $verifyAccount): ?array
+    {
+        if ($uid <= 0 || $instance === '' || $now <= 0
+            || preg_match('/\A[0-9a-f]{64}\z/', $expected) !== 1
+            || preg_match('/\A[0-9]{6}\z/', $code) !== 1) return null;
+        $codes = null;
+        $ok = $this->transaction(function () use ($uid,$instance,$expected,$code,$now,$cipher,$totp,$recovery,$verifyAccount,&$codes): bool {
+            $policy = $this->policy($uid,true);
+            if (!($policy['required'] ?? false) || ($policy['setup'] ?? true)
+                || !hash_equals($expected,$policy['revision'])) return false;
+            $factor = $this->db->fetchAssoc($this->db->queryF(
+                'SELECT ciphertext, last_counter, recovery_hashes FROM ' . self::FACTOR . ' WHERE usr_id = %s FOR UPDATE',
+                ['integer'], [$uid]));
+            if (!is_array($factor) || !is_string($factor['ciphertext'] ?? null)
+                || !is_string($factor['recovery_hashes'] ?? null)
+                || !preg_match('/\A[0-9]+\z/', (string)($factor['last_counter'] ?? ''))) return false;
+            $account = $this->personalAccount($uid);
+            if ($account === null || !$verifyAccount($account)) return false;
+            $previous = (int)$factor['last_counter'];
+            $secret = $cipher->decrypt($factor['ciphertext'],$instance,$uid);
+            $next = $totp->matchCounter($secret,$code,$now,$previous);
+            if ($next === null) return false;
+            $generated = $recovery->generate($instance,$uid,$factor['ciphertext']);
+            if ($this->db->manipulateF('UPDATE ' . self::FACTOR
+                . ' SET last_counter=%s, recovery_hashes=%s WHERE usr_id=%s AND ciphertext=%s'
+                . ' AND last_counter=%s AND recovery_hashes=%s',
+                ['integer','text','integer','text','integer','text'],
+                [$next,json_encode($generated['hashes'],JSON_THROW_ON_ERROR),$uid,
+                    $factor['ciphertext'],$previous,$factor['recovery_hashes']]) !== 1) return false;
+            $codes = $generated['codes'];
+            return true;
+        });
+        if (!$ok) return null;
+        self::audit('personal_recovery_renewed',$uid,$uid);
+        return $codes;
     }
 }
