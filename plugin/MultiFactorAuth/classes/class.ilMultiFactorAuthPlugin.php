@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Individual enrollment and policy qualification (0.6.1).
+ * Personal settings and policy qualification (0.6.2).
  *
  * This version deliberately exposes no authentication modes, does not
  * authenticate users through AuthenticationHook, and cannot be activated.
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 0.6.1: no alternate authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 0.6.2: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -100,6 +100,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             '/components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontend.php',
             '/components/ILIAS/Authentication/classes/class.ilAuthSession.php',
             '/components/ILIAS/Init/classes/class.ilStartUpGUI.php',
+            '/components/ILIAS/User/classes/Settings/class.ilPersonalSettingsGUI.php',
         ];
         if ($entries === false || in_array('.mfa-core-patch', $entries, true)
             || in_array('.mfa-login-runtime', $entries, true)) {
@@ -110,13 +111,14 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             if ($source === false || str_contains($source, 'MultiFactorAuth 0.4.0: reversible maintenance probe')
                 || str_contains($source, 'MultiFactorAuth 0.5.0: scoped login qualification')
                 || str_contains($source, 'MultiFactorAuth 0.6.0-alpha2: individual policy qualification')
-                || str_contains($source, 'MultiFactorAuth 0.6.1: enrollment qualification')) {
+                || str_contains($source, 'MultiFactorAuth 0.6.1: enrollment qualification')
+                || str_contains($source, 'MultiFactorAuth 0.6.2: personal settings qualification')) {
                 throw new RuntimeException($this->txt('core_restore_required'));
             }
         }
     }
 
-    /** Only an original core or a verified 0.6.1 deployment permits
+    /** Only an original core or a verified 0.6.2 deployment permits
      * configuration. The active mode permits policy changes; enrollment occurs at login. */
     public function configurationState(): array
     {
@@ -137,7 +139,8 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
         $modeFile = $runtime . '/policy-mode.json';
         $bridge = $runtime . '/bridge.php';
         if (!$trusted($root, true) || !$trusted($root . '/.mfa-core-patch', true)
-            || !$trusted($runtime, true) || !$trusted($modeFile, false) || !$trusted($bridge, false)) {
+            || !$trusted($runtime, true) || !$trusted($runtime . '/src', true)
+            || !$trusted($modeFile, false) || !$trusted($bridge, false)) {
             throw new RuntimeException($this->txt('core_restore_required'));
         }
         $raw = @file_get_contents($modeFile, false, null, 0, 4097);
@@ -150,8 +153,9 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             'components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontend.php',
             'components/ILIAS/Authentication/classes/class.ilAuthSession.php',
             'components/ILIAS/Init/classes/class.ilStartUpGUI.php',
+            'components/ILIAS/User/classes/Settings/class.ilPersonalSettingsGUI.php',
         ];
-        if (!is_array($mode) || ($mode['schema'] ?? null) !== 1
+        if (!is_array($mode) || ($mode['schema'] ?? null) !== 2
             || !is_int($mode['rescue_user_id'] ?? null) || $mode['rescue_user_id'] <= 0
             || $mode['rescue_user_id'] > 2147483647
             || !is_string($mode['epoch'] ?? null) || preg_match('/\A[0-9a-f]{64}\z/', $mode['epoch']) !== 1
@@ -160,11 +164,21 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             || !hash_equals($mode['bridge_sha256'], (string) @hash_file('sha256', $bridge))) {
             throw new RuntimeException($this->txt('core_restore_required'));
         }
+        foreach (['personal_sha256'=>'/personal.php','personal_action_sha256'=>'/src/PersonalAction.php',
+            'enrollment_store_sha256'=>'/src/EnrollmentStore.php'] as $field=>$relative) {
+            $file = $runtime . $relative;
+            if (!$trusted($file,false) || !is_string($mode[$field] ?? null)
+                || !hash_equals($mode[$field], (string) @hash_file('sha256',$file))) {
+                throw new RuntimeException($this->txt('core_restore_required'));
+            }
+        }
         foreach ($paths as $path) {
             $file = $root . '/' . $path;
             $source = @file_get_contents($file);
             if (!$trusted($file, false) || !is_string($source)
-                || !str_contains($source, 'MultiFactorAuth 0.6.1: enrollment qualification')
+                || !str_contains($source, str_ends_with($path,'class.ilPersonalSettingsGUI.php')
+                    ? 'MultiFactorAuth 0.6.2: personal settings qualification'
+                    : 'MultiFactorAuth 0.6.1: enrollment qualification')
                 || !is_string($mode['patched'][$path] ?? null)
                 || !hash_equals($mode['patched'][$path], hash('sha256', $source))) {
                 throw new RuntimeException($this->txt('core_restore_required'));
