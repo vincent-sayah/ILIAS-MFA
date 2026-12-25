@@ -2,7 +2,7 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.6.2, candidat à la qualification des paramètres MFA personnels (ILIAS 10.2 mono-client).**
+**Statut : 0.6.2, qualification fonctionnelle réussie sur la VM ILIAS 10.2 mono-client (25 décembre 2026).**
 La recette mono-compte 0.5.0-r1 a passé neuf scénarios, alpha2 onze tests
 multi-utilisateurs, puis 0.6.1 quinze scénarios fonctionnels d'enrôlement
 et récupération le 24 décembre 2026.
@@ -11,9 +11,11 @@ compte sans politique et le renouvellement des codes de récupération
 avec mot de passe et TOTP. Les quatre correctifs de connexion antérieurs
 restent identiques ; un cinquième correctif réversible permet l'onglet
 personnel. DB-Version 6 inchangée. AuthenticationHook reste inactif.
-Les nouveaux contrôles PHP, MariaDB et fonctionnels doivent être
-exécutés sur la VM ; ILIAS 10.12 et les accès alternatifs restent à
-qualifier. Ce candidat n'est pas destiné à la production.
+Les contrôles PHP et MariaDB ont réussi sur la VM ; les neuf scénarios
+fonctionnels de la version 0.6.2 ont été déclarés réussis par l'opérateur.
+ILIAS 10.12, les accès alternatifs, le cycle complet d'installation et
+de désinstallation et l'audit de sécurité restent à qualifier. Cette
+version de développement n'est pas destinée à la production.
 Suivre le guide 0.6.2 avant toute intervention.
 
 ## Objectifs
