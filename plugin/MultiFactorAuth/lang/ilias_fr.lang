@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — 0.6.2
+status_title#:#MultiFactorAuth — 0.6.3
 activation_blocked#:#Le mode AuthenticationHook reste inactif. Le raccord des politiques individuelles est géré séparément en maintenance.
 status_description#:#Gérez les politiques MFA individuelles. Les utilisateurs configurent leur facteur eux-mêmes à la connexion.
 pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.
@@ -52,7 +52,7 @@ policy_confirm#:#Je confirme cette modification de la politique préparatoire.
 policy_saved#:#Politique enregistrée. Elle ne modifie pas encore la connexion ILIAS.
 policy_change_rejected#:#Politique non modifiée : facteur confirmé requis, état modifié depuis l’affichage ou demande non valide. Rechargez la page.
 policy_reset_blocked#:#Retirez d’abord l’obligation MFA prévue avant de supprimer ce facteur.
-policy_live#:#Raccord 0.6.2 appliqué : les politiques individuelles sont effectives lors de la connexion et de la reprise de session.
+policy_live#:#Raccord 0.6.3 appliqué : les politiques individuelles sont effectives lors de la connexion et de la reprise de session.
 policy_preparation#:#Cœur original : les politiques sont enregistrées mais ne sont pas appliquées à la connexion.
 policy_active_label#:#MFA obligatoire
 policy_rescue_label#:#Compte de secours exclu du raccord
@@ -69,3 +69,35 @@ policy_authorize_warning#:#Cette action impose le MFA et autorise un enrôlement
 policy_identity_confirm#:#Je confirme avoir vérifié l’identité du titulaire et autorisé cette opération.
 policy_reset_personal#:#Réinitialiser et imposer un nouvel enrôlement
 policy_authorize_personal#:#Imposer le MFA et autoriser l’enrôlement
+audit_title#:#Journal d’audit MFA
+audit_back#:#Retour à la gestion des comptes
+audit_notice#:#Événements depuis la version 0.6.3 ; dates UTC, période de recherche maximale de 90 jours. Les identifiants correspondent aux comptes ILIAS. Le journal est local ; il n’est pas protégé contre l’altération par un administrateur de base de données.
+audit_unavailable#:#Journal indisponible ou formulaire expiré. Vérifiez la migration et recommencez.
+audit_from#:#Date de début (UTC)
+audit_to#:#Date de fin incluse (UTC)
+audit_user#:#ID utilisateur (facultatif)
+audit_actor#:#ID de l’acteur
+audit_event#:#Événement
+audit_all#:#Tous les événements
+audit_filter#:#Filtrer / première page
+audit_export#:#Exporter les résultats (CSV)
+audit_export_limit#:#Plus de 5 000 événements : réduisez la période ou les filtres pour exporter le résultat complet.
+audit_empty#:#Aucun événement pour ces filtres.
+audit_id#:#ID événement
+audit_date#:#Date et heure UTC
+audit_next#:#Page suivante
+audit_event_login_started#:#Défi MFA créé
+audit_event_login_verified#:#Second facteur validé
+audit_event_login_failed#:#Tentative MFA refusée ou erreur
+audit_event_login_cancelled#:#Défi MFA annulé
+audit_event_session_issued#:#Preuve de session délivrée
+audit_event_enrollment_failed#:#Confirmation d’enrôlement refusée
+audit_event_enrolled#:#Facteur enrôlé
+audit_event_recovery_used#:#Code de récupération consommé
+audit_event_personal_authorize#:#Activation personnelle du MFA
+audit_event_personal_recovery_renewed#:#Codes de récupération renouvelés
+audit_event_authorize#:#Enrôlement autorisé par administrateur
+audit_event_enable#:#MFA imposé par administrateur
+audit_event_disable#:#MFA désactivé par administrateur
+audit_event_reset#:#Facteur réinitialisé par administrateur
+audit_event_audit_export#:#Export du journal
