@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — 0.6.1
+status_title#:#MultiFactorAuth — 0.6.2
 activation_blocked#:#Le mode AuthenticationHook reste inactif. Le raccord des politiques individuelles est géré séparément en maintenance.
 status_description#:#Gérez les politiques MFA individuelles. Les utilisateurs configurent leur facteur eux-mêmes à la connexion.
 pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.
@@ -52,7 +52,7 @@ policy_confirm#:#Je confirme cette modification de la politique préparatoire.
 policy_saved#:#Politique enregistrée. Elle ne modifie pas encore la connexion ILIAS.
 policy_change_rejected#:#Politique non modifiée : facteur confirmé requis, état modifié depuis l’affichage ou demande non valide. Rechargez la page.
 policy_reset_blocked#:#Retirez d’abord l’obligation MFA prévue avant de supprimer ce facteur.
-policy_live#:#Raccord 0.6.1 appliqué : les politiques individuelles sont effectives lors de la connexion et de la reprise de session.
+policy_live#:#Raccord 0.6.2 appliqué : les politiques individuelles sont effectives lors de la connexion et de la reprise de session.
 policy_preparation#:#Cœur original : les politiques sont enregistrées mais ne sont pas appliquées à la connexion.
 policy_active_label#:#MFA obligatoire
 policy_rescue_label#:#Compte de secours exclu du raccord
