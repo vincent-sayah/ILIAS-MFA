@@ -42,6 +42,7 @@ try {
         $root . '/components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontend.php',
         $root . '/components/ILIAS/Authentication/classes/class.ilAuthSession.php',
         $root . '/components/ILIAS/Init/classes/class.ilStartUpGUI.php',
+        $root . '/components/ILIAS/User/classes/Settings/class.ilPersonalSettingsGUI.php',
     ];
     foreach ($extra as $file) {
         if (!is_dir(dirname($file))) { mkdir(dirname($file), 0755, true); }
@@ -99,11 +100,22 @@ try {
         file_put_contents($file, "<?php\n/* MultiFactorAuth 0.6.1: enrollment qualification */\n");
         $verify(true);
     }
+    file_put_contents(end($extra), "<?php\n/* MultiFactorAuth 0.6.2: personal settings qualification */\n");
+    $verify(true);
     if (fileowner($root) === 0) {
         mkdir($root . '/.mfa-core-patch', 0700);
         mkdir($root . '/.mfa-login-runtime', 0755);
         $bridge = $root . '/.mfa-login-runtime/bridge.php';
         file_put_contents($bridge, "<?php\n// fixture\n");
+        mkdir($root . '/.mfa-login-runtime/src',0755);
+        $runtime = $root . '/.mfa-login-runtime';
+        $personalHashes = [];
+        foreach (['personal_sha256'=>'/personal.php','personal_action_sha256'=>'/src/PersonalAction.php',
+            'enrollment_store_sha256'=>'/src/EnrollmentStore.php'] as $field=>$relative) {
+            file_put_contents($runtime.$relative, "<?php\n// fixture\n");
+            chmod($runtime.$relative,0644);
+            $personalHashes[$field] = hash_file('sha256',$runtime.$relative);
+        }
         $hashes = [];
         foreach (array_merge([$provider], $extra) as $file) {
             chmod($file, 0644);
@@ -111,13 +123,21 @@ try {
         }
         $epoch = str_repeat('a',64);
         $mode = $root . '/.mfa-login-runtime/policy-mode.json';
-        file_put_contents($mode, json_encode(['schema'=>1,'rescue_user_id'=>99,'epoch'=>$epoch,
-            'patched'=>$hashes,'bridge_sha256'=>hash_file('sha256',$bridge)], JSON_THROW_ON_ERROR));
+        file_put_contents($mode, json_encode(['schema'=>2,'rescue_user_id'=>99,'epoch'=>$epoch,
+            'patched'=>$hashes,'bridge_sha256'=>hash_file('sha256',$bridge)] + $personalHashes, JSON_THROW_ON_ERROR));
         chmod($mode,0644);
         chmod($bridge,0644);
         if ($plugin->configurationState() !== ['active'=>true,'rescue'=>99,'epoch'=>$epoch]) {
             throw new RuntimeException('Verified configuration state refused.');
         }
+        file_put_contents($runtime.'/personal.php', "// changed\n", FILE_APPEND);
+        try {
+            $plugin->configurationState();
+            throw new LogicException('Tampered personal runtime accepted.');
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() !== 'core_restore_required') throw $exception;
+        }
+        file_put_contents($runtime.'/personal.php', "<?php\n// fixture\n");
         file_put_contents($provider, "// changed\n", FILE_APPEND);
         try {
             $plugin->configurationState();
