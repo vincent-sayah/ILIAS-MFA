@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — 0.6.1
+status_title#:#MultiFactorAuth — 0.6.2
 activation_blocked#:#The AuthenticationHook mode remains inactive. Individual policy integration is managed separately in maintenance.
 status_description#:#Manage individual MFA policies. Users enroll their own factors at sign-in.
 pilot_denied#:#This pilot is restricted to the signed-in system administrator.
@@ -52,7 +52,7 @@ policy_confirm#:#I confirm this change to the preparatory policy.
 policy_saved#:#Policy saved. ILIAS login is not changed yet.
 policy_change_rejected#:#Policy unchanged: confirmed factor required, state changed since display or invalid request. Reload the page.
 policy_reset_blocked#:#Remove the planned MFA requirement before deleting this factor.
-policy_live#:#0.6.1 integration applied: individual policies take effect at login and session resume.
+policy_live#:#0.6.2 integration applied: individual policies take effect at login and session resume.
 policy_preparation#:#Original core: policies are stored but not enforced at login.
 policy_active_label#:#Mandatory MFA
 policy_rescue_label#:#Recovery account excluded from integration
