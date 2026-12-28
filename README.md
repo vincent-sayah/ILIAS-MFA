@@ -2,7 +2,7 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.7.1, candidat correctif du quota de validation MFA (ILIAS 10.2 mono-client).**
+**Statut : 0.7.1, quota MFA qualifié fonctionnellement (VM ILIAS 10.2 mono-client).**
 La recette mono-compte 0.5.0-r1 a passé neuf scénarios, alpha2 onze tests
 multi-utilisateurs, puis 0.6.1 quinze scénarios fonctionnels le 24 décembre
 2026 et 0.6.2 neuf scénarios le 25 décembre 2026.
@@ -27,7 +27,12 @@ remise à zéro après validation réussie, blocage de cinq minutes à compter
 du cinquième échec de la fenêtre, délai restant et événements d'audit.
 Le nouveau raccord conserve la restauration de la recette 0.7.0.
 Suivre le [guide 0.7.1](docs/pilot-0.7.1.md) avant toute intervention.
-Les tests PHP/MariaDB et fonctionnels de 0.7.1 restent à qualifier sur VM.
+Le 28 décembre 2026, les tests PHP/MariaDB natifs, la mise à jour et les
+dix scénarios fonctionnels de 0.7.1 ont été confirmés sur la VM. Le contrôle
+final de redémarrage a été corrigé dans l'orchestrateur (sans changement de
+version du plugin) : vérification individuelle et stable des deux services.
+La nouvelle vérification et le cycle complet 0.7.1 restent à qualifier
+sur la VM ; ILIAS 10.12 et l'usage en production ne sont pas validés.
 
 ## Objectifs
 

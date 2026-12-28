@@ -95,7 +95,51 @@ une ancienne recette sur un cœur 0.7.1).
 7. Vérification du cycle de désinstallation/restauration/réinstallation avec
    données et clé inchangées.
 
-71 contrôles Python passés (dont restauration sur copies des cinq fichiers
-officiels 10.2). Tests PHP
-isolés et MariaDB natifs obligatoires sur la VM. Ne jamais communiquer
-les secrets TOTP, codes de récupération ou clé maîtresse.
+### Résultats sur la VM ILIAS 10.2 — 28 décembre 2026
+
+Tests PHP isolés et MariaDB natifs réussis. Mise à jour vers 0.7.1 et
+reprise manuelle des services confirmées, DB-Version 7 et cinq politiques
+MFA obligatoires conservées. Qualification confirmée par l'opérateur :
+
+- [x] Connexion du compte de secours root sans MFA.
+- [x] Connexions successives avec des codes TOTP distincts.
+- [x] Connexion avec un code de récupération, puis avec un TOTP valide.
+- [x] Quatre codes incorrects suivis d'un cinquième code valide.
+- [x] Cinq codes incorrects consécutifs.
+- [x] Affichage du délai de blocage restant.
+- [x] Refus d'un code valide pendant le blocage.
+- [x] Connexion d'un autre utilisateur MFA pendant le blocage.
+- [x] Connexion réussie après expiration des cinq minutes.
+- [x] Événements de blocage présents dans le journal d'audit.
+
+### Correctif du contrôle de redémarrage (outillage uniquement)
+
+Les journaux de mise à jour ont montré Apache et PHP-FPM démarrés puis
+arrêtés par l'orchestrateur après un refus du contrôle final ; les deux
+configurations étaient valides. La cause exacte de l'écart de la sortie
+du contrôle groupé n'a pas été reproduite. Le contrôle est désormais
+individuel : deux observations consécutives où chaque service est `active`
+avec un code retour nul, au maximum dix observations espacées d'une
+seconde. Une commande d'état a un délai maximal de cinq secondes.
+Un résultat instable ou une erreur conserve le traitement d'échec qui
+demande l'arrêt des deux services et préserve les sauvegardes. Aucun
+changement du runtime, des recettes, de la DB-Version ou de la clé.
+
+Si la 0.7.1 est déjà installée et opérationnelle, ne pas relancer une
+mise à jour pour ce correctif d'outillage. Sur la VM, récupérer le dépôt
+et tester le contrôle seul (lecture des états systemd, aucun arrêt) :
+
+```bash
+cd /opt/ILIAS-MFA
+git pull --ff-only origin main
+PYTHON_BIN="$(command -v python3 || command -v /usr/libexec/platform-python)"
+"$PYTHON_BIN" -B tests/test-lifecycle-070.py
+"$PYTHON_BIN" -B -c "import runpy; runpy.run_path('tools/mfa-lifecycle.py')['wait_for_web_services']()"
+```
+
+75 contrôles Python passés, dont 20 tests du cycle (sans exécuter les
+services réels) et restauration sur copies des cinq fichiers officiels
+10.2. Le nouveau contrôle sur les services réels et un cycle complet
+d'installation/désinstallation/réinstallation 0.7.1 restent à qualifier
+sur la VM. Ne jamais communiquer les secrets TOTP, codes de récupération
+ou clé maîtresse. Cette qualification n'autorise pas un usage en production.

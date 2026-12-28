@@ -17,6 +17,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'plugin/MultiFactorAuth/maintenance'))
@@ -43,6 +44,33 @@ def output(args, **kw):
                             universal_newlines=True, **kw)
     require(result.returncode == 0, 'Échec de ' + os.path.basename(args[0]) + ' (sortie privée non affichée).')
     return result.stdout.strip()
+
+
+def wait_for_web_services():
+    # Check each unit separately: a combined is-active call is not a reliable
+    # all-units check. Require two consecutive complete active observations,
+    # allowing a short, bounded settling period after systemctl start.
+    consecutive = 0
+    for attempt in range(10):
+        observations = []
+        for service in SERVICES:
+            result = subprocess.run(['systemctl', 'is-active', service],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    universal_newlines=True, timeout=5)
+            state = result.stdout.strip()
+            observations.append((service, state, result.returncode))
+        if all(state == 'active' and code == 0 for _, state, code in observations):
+            consecutive += 1
+            if consecutive == 2:
+                print('Services vérifiés : httpd et php-fpm actifs.', flush=True)
+                return
+        else:
+            consecutive = 0
+        if attempt < 9:
+            time.sleep(1)
+    detail = ', '.join('{}={} (code {})'.format(service, state or 'inconnu', code)
+                       for service, state, code in observations)
+    raise PatchError('Redémarrage incomplet ou instable : ' + detail)
 
 
 def sha_file(path):
@@ -394,8 +422,7 @@ class Lifecycle:
                 print('0.7.1 installée, DB 7 ; MFA rétabli avant réouverture.',flush=True)
             command(['systemctl','start','php-fpm'])
             command(['systemctl','start','httpd'])
-            require(output(['systemctl','is-active','php-fpm','httpd']).splitlines()==['active','active'],
-                    'Redémarrage incomplet.')
+            wait_for_web_services()
         except BaseException:
             # Do not silently restore SQL/native versions or restart with MFA
             # suspended. Retain all archives and stop both services if one

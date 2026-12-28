@@ -36,8 +36,10 @@ class LifecycleTest(unittest.TestCase):
         ]:
             p=mock.patch.object(m,name,side_effect=effect)
             self.patches.append(p.start()); self.addCleanup(p.stop)
-        p=mock.patch.object(m.subprocess,'run',return_value=mock.Mock(returncode=0))
+        p=mock.patch.object(m.subprocess,'run',return_value=mock.Mock(returncode=0,stdout='active\n'))
         self.subrun=p.start(); self.addCleanup(p.stop)
+        p=mock.patch.object(m.time,'sleep')
+        self.sleep=p.start(); self.addCleanup(p.stop)
         p=mock.patch.object(m.audit,'check',side_effect=lambda *a,**k:self.events.append('check'))
         self.check=p.start(); self.addCleanup(p.stop)
         p=mock.patch.object(m.audit,'apply',side_effect=lambda *a,**k:self.events.append('apply'))
@@ -71,6 +73,9 @@ class LifecycleTest(unittest.TestCase):
                           ('systemctl','start','php-fpm'),('systemctl','start','httpd'))
         self.apply.assert_called_once_with(self.l.root,self.l.php,'fixture',6,
                                           allow_empty=True,expected_version='0.7.1')
+        self.assertEqual([call[0][0] for call in self.subrun.call_args_list],
+                         [['systemctl','is-active',s] for s in m.SERVICES]*2)
+        self.sleep.assert_called_once_with(1)
 
     def test_first_install_without_policy(self):
         absent=info(None,None,False,False)
@@ -118,6 +123,42 @@ class LifecycleTest(unittest.TestCase):
             if args==['systemctl','start','httpd']: raise m.subprocess.CalledProcessError(1,args)
         cmd.side_effect=fail
         with self.assertRaises(m.subprocess.CalledProcessError): self.l.run('upgrade')
+        self.subrun.assert_called_with(['systemctl','stop','httpd','php-fpm'],check=False)
+
+    def test_restart_waits_for_stable_individual_states(self):
+        self.native_states=[info(available='0.7.1'),info('0.7.1','0.7.1')]
+        active=mock.Mock(returncode=0,stdout='active\n')
+        activating=mock.Mock(returncode=3,stdout='activating\n')
+        # A transient active sample followed by a regression must not suffice.
+        self.subrun.side_effect=[active,active,activating,active,active,active,active,active]
+        self.l.run('upgrade')
+        self.assertEqual([call[0][0] for call in self.subrun.call_args_list],
+                         [['systemctl','is-active',s] for s in m.SERVICES]*4)
+        self.assertEqual(self.sleep.call_count,3)
+
+    def test_one_inactive_service_stops_both_after_bounded_wait(self):
+        self.native_states=[info(available='0.7.1'),info('0.7.1','0.7.1')]
+        active=mock.Mock(returncode=0,stdout='active\n')
+        inactive=mock.Mock(returncode=3,stdout='inactive\n')
+        self.subrun.side_effect=[active,inactive]*10+[active]
+        with self.assertRaisesRegex(m.PatchError,'php-fpm=inactive'):
+            self.l.run('upgrade')
+        self.assertEqual(self.sleep.call_count,9)
+        self.assertEqual(self.subrun.call_count,21)
+        self.subrun.assert_called_with(['systemctl','stop','httpd','php-fpm'],check=False)
+
+    def test_active_text_with_nonzero_exit_is_not_success(self):
+        self.native_states=[info(available='0.7.1'),info('0.7.1','0.7.1')]
+        self.subrun.return_value=mock.Mock(returncode=1,stdout='active\n')
+        with self.assertRaisesRegex(m.PatchError,'code 1'):
+            self.l.run('upgrade')
+        self.subrun.assert_called_with(['systemctl','stop','httpd','php-fpm'],check=False)
+
+    def test_restart_probe_timeout_stops_both(self):
+        self.native_states=[info(available='0.7.1'),info('0.7.1','0.7.1')]
+        self.subrun.side_effect=[m.subprocess.TimeoutExpired(['systemctl'],5),mock.Mock(returncode=0)]
+        with self.assertRaises(m.subprocess.TimeoutExpired):
+            self.l.run('upgrade')
         self.subrun.assert_called_with(['systemctl','stop','httpd','php-fpm'],check=False)
 
     def test_backup_failure_precedes_restore(self):
