@@ -2,7 +2,7 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.6.3, journal d'audit MFA qualifié fonctionnellement (ILIAS 10.2 mono-client).**
+**Statut : 0.7.0, candidat à la qualification du cycle de maintenance automatisé (ILIAS 10.2 mono-client).**
 La recette mono-compte 0.5.0-r1 a passé neuf scénarios, alpha2 onze tests
 multi-utilisateurs, puis 0.6.1 quinze scénarios fonctionnels le 24 décembre
 2026 et 0.6.2 neuf scénarios le 25 décembre 2026.
@@ -15,7 +15,10 @@ ILIAS 10.12, les accès alternatifs, le cycle complet d'installation
 et désinstallation et l'audit de sécurité restent à qualifier. Cette version
 de développement n'est pas destinée à la production.
 
-Suivre le guide 0.6.3 avant toute intervention.
+0.7.0 conserve le runtime d'authentification et le journal 0.6.3 (DB-Version 7)
+mais automatise le cycle install/upgrade/uninstall par CLI de maintenance.
+Le bootstrap natif et le cycle complet restent à qualifier sur VM.
+Suivre le [guide 0.7.0](docs/pilot-0.7.0.md) avant toute intervention.
 
 ## Objectifs
 
@@ -53,6 +56,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
 - [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)
+- [Pilote 0.7.0 : cycle automatisé, sauvegarde et restauration](docs/pilot-0.7.0.md)
 - [Pilote 0.6.3 : journal d'audit, filtres, export CSV et maintenance](docs/pilot-0.6.3.md)
 - [Pilote 0.6.2 : paramètres personnels, renouvellement des codes et maintenance](docs/pilot-0.6.2.md)
 - [Pilote 0.6.1 : enrôlement individuel, récupération et maintenance](docs/pilot-0.6.1.md)
