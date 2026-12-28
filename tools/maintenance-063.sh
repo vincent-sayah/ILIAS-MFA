@@ -41,6 +41,10 @@ else:
     print(mapping[match[1]])
 PY
 )"
+if [[ "$action" == 'prepare-upgrade' ]] && ! grep -Fq "\$version = '0.6.3';" "$repo/plugin/MultiFactorAuth/plugin.php"; then
+    echo 'Ce dépôt ne contient plus le candidat 0.6.3 : utiliser tools/mfa-lifecycle.py.' >&2
+    exit 2
+fi
 echo "Gestionnaire de restauration sélectionné : $manager"
 systemctl stop httpd php-fpm
 trap 'echo "Échec de maintenance : ne pas redémarrer avant vérification/restauration du cœur." >&2' ERR
