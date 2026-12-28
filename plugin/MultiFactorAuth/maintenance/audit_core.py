@@ -46,8 +46,8 @@ def manager(root, php, rescue=None, new=False):
     return MultiCorePatch(root, '10.2', bundle, recipe(uid, epoch), lambda p: lint_php(p, php)), uid, epoch
 
 
-def database_preflight(database, rescue):
-    prior_database_preflight(database,rescue)
+def database_preflight(database, rescue, allow_empty=False):
+    prior_database_preflight(database,rescue,allow_empty=allow_empty)
     mysql = shutil.which('mysql') or shutil.which('mariadb')
     sql = (
         "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()"
@@ -58,7 +58,7 @@ def database_preflight(database, rescue):
         "(COLUMN_NAME='occurred_at' AND DATA_TYPE='bigint') OR "
         "(COLUMN_NAME='event' AND DATA_TYPE='varchar' AND CHARACTER_MAXIMUM_LENGTH=40) OR "
         "(COLUMN_NAME IN ('usr_id','actor_id') AND DATA_TYPE='int'));")
-    result = subprocess.run([mysql,'--batch','--skip-column-names','--raw',
+    result = subprocess.run([mysql,'--protocol=socket','--batch','--skip-column-names','--raw',
                             '--database',database,'--execute',sql],
                             stdout=subprocess.PIPE,stderr=subprocess.PIPE,universal_newlines=True)
     require(result.returncode == 0 and result.stdout.strip().splitlines() == ['1','5'],
@@ -99,11 +99,11 @@ def verify_mode(root, specs, rescue, epoch):
             'Descripteur du raccord ou runtime incohérent.')
 
 
-def check(root, php, database, rescue):
+def check(root, php, database, rescue, allow_empty=False):
     original_version(root)
     require(not os.path.lexists(os.path.join(root, STATE)) and not os.path.lexists(os.path.join(root, RUNTIME)),
             'Restaurez d’abord toute transaction active.')
-    database_preflight(database, rescue)
+    database_preflight(database, rescue, allow_empty=allow_empty)
     with tempfile.TemporaryDirectory(prefix='mfa-enrollment-check-') as tmp:
         epoch = 'a' * 64
         fixture_rescue = 99
@@ -145,14 +145,16 @@ def check(root, php, database, rescue):
     print('OK : qualification isolée ; cœur et base ILIAS inchangés.')
 
 
-def apply(root, php, database, rescue):
+def apply(root, php, database, rescue, allow_empty=False, expected_version='0.6.3'):
     stopped()
     require(not os.path.lexists(os.path.join(root, STATE)), 'Transaction déjà active : restaurer avant apply.')
     require(not os.path.lexists(os.path.join(root, RUNTIME)), 'Runtime résiduel : restaurer avant apply.')
     installed = os.path.join(root, PLUGIN, 'plugin.php')
     with open(installed, 'rb') as handle:
-        require(b"$version = '0.6.3';" in handle.read(), 'Installer et mettre à jour le plugin 0.6.3.')
-    database_preflight(database, rescue)
+        require(expected_version in ('0.6.3', '0.7.0'), 'Version de maintenance non prise en charge.')
+        require(("$version = '" + expected_version + "';").encode("ascii") in handle.read(),
+                'Installer et mettre à jour le plugin attendu.')
+    database_preflight(database, rescue, allow_empty=allow_empty)
     m, uid, epoch = manager(root, php, rescue, new=True)
 
     def operation():
