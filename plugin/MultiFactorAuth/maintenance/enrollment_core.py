@@ -26,7 +26,7 @@ def validate_rescue_id(uid):
     require(type(uid) is int and 0 < uid <= 2147483647, 'ID du compte de secours invalide.')
 
 
-def database_preflight(database, uid):
+def database_preflight(database, uid, allow_empty=False):
     """Read-only SQL; use the existing root MariaDB local CLI credentials.
     No password, secret, key, TOTP or account hash in the output.
     The caller must select the actual ILIAS mono-client database."""
@@ -65,7 +65,7 @@ def database_preflight(database, uid):
         " OR (p.mfa_required=1 AND (u.usr_id IS NULL OR COALESCE(u.active,0)<>1 OR (f.usr_id IS NULL AND p.setup_allowed=0) OR (f.usr_id IS NOT NULL AND p.setup_allowed=1)"
         " OR NOT COALESCE(" + local + ",0) OR " + admin + " OR NOT " + nonanon + "));"
     )
-    result = subprocess.run([mysql, '--batch', '--skip-column-names', '--raw',
+    result = subprocess.run([mysql, '--protocol=socket', '--batch', '--skip-column-names', '--raw',
                              '--database', database, '--execute', sql],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
     require(result.returncode == 0, 'Contrôle SQL impossible : vérifier la base, le schéma et l’accès MariaDB local.')
@@ -76,7 +76,7 @@ def database_preflight(database, uid):
     rows = rows[2:]
     require(rows[0] == '2', 'Paramètres natifs du compte de secours absents ou ambigus.')
     require(rows[1] == '1', 'Secours refusé : vérifier compte actif, local, administrateur système et sans politique MFA.')
-    require(int(rows[2]) > 0, 'Aucune politique MFA obligatoire préparée : configurer au moins un compte test.')
+    require(allow_empty or int(rows[2]) > 0, 'Aucune politique MFA obligatoire préparée : configurer au moins un compte test.')
     require(rows[3] == '0', 'Politique incohérente : vérifier les comptes, les facteurs et les révisions avant application.')
     print('OK SQL : secours ID {} ; {} politique(s) obligatoire(s) cohérente(s).'.format(uid, rows[2]), flush=True)
 
