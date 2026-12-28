@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Personal settings, policy and audit qualification (0.6.3).
+ * Native lifecycle qualification (0.7.0); unchanged audit runtime (0.6.3).
  *
  * This version deliberately exposes no authentication modes, does not
  * authenticate users through AuthenticationHook, and cannot be activated.
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 0.6.3: no alternate authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 0.7.0: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
