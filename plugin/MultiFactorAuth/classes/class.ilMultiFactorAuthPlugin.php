@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Native lifecycle qualification (0.7.0); unchanged audit runtime (0.6.3).
+ * Native lifecycle and rate-limit qualification (0.7.1).
  *
  * This version deliberately exposes no authentication modes, does not
  * authenticate users through AuthenticationHook, and cannot be activated.
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 0.7.0: no alternate authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 0.7.1: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -118,7 +118,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
         }
     }
 
-    /** Only an original core or a verified 0.6.3 deployment permits
+    /** Only an original core or a verified 0.7.1 deployment permits
      * configuration. The active mode permits policy changes; enrollment occurs at login. */
     public function configurationState(): array
     {
@@ -155,7 +155,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             'components/ILIAS/Init/classes/class.ilStartUpGUI.php',
             'components/ILIAS/User/classes/Settings/class.ilPersonalSettingsGUI.php',
         ];
-        if (!is_array($mode) || ($mode['schema'] ?? null) !== 3
+        if (!is_array($mode) || ($mode['schema'] ?? null) !== 4
             || !is_int($mode['rescue_user_id'] ?? null) || $mode['rescue_user_id'] <= 0
             || $mode['rescue_user_id'] > 2147483647
             || !is_string($mode['epoch'] ?? null) || preg_match('/\A[0-9a-f]{64}\z/', $mode['epoch']) !== 1
@@ -165,7 +165,10 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             throw new RuntimeException($this->txt('core_restore_required'));
         }
         foreach (['personal_sha256'=>'/personal.php','personal_action_sha256'=>'/src/PersonalAction.php',
-            'enrollment_store_sha256'=>'/src/EnrollmentStore.php','audit_store_sha256'=>'/src/AuditStore.php'] as $field=>$relative) {
+            'enrollment_store_sha256'=>'/src/EnrollmentStore.php','audit_store_sha256'=>'/src/AuditStore.php',
+            'SqlAttemptGate071_sha256'=>'/src/SqlAttemptGate071.php',
+            'SqlLoginAttemptLimiter_sha256'=>'/src/SqlLoginAttemptLimiter.php',
+            'LoginChallenge061_sha256'=>'/src/LoginChallenge061.php'] as $field=>$relative) {
             $file = $runtime . $relative;
             if (!$trusted($file,false) || !is_string($mode[$field] ?? null)
                 || !hash_equals($mode[$field], (string) @hash_file('sha256',$file))) {
@@ -179,6 +182,8 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
                 || !str_contains($source, str_ends_with($path,'class.ilPersonalSettingsGUI.php')
                     ? 'MultiFactorAuth 0.6.2: personal settings qualification'
                     : 'MultiFactorAuth 0.6.1: enrollment qualification')
+                || (str_ends_with($path,'class.ilStartUpGUI.php')
+                    && !str_contains($source,'MultiFactorAuth 0.7.1: rate-limit qualification'))
                 || !is_string($mode['patched'][$path] ?? null)
                 || !hash_equals($mode['patched'][$path], hash('sha256', $source))) {
                 throw new RuntimeException($this->txt('core_restore_required'));

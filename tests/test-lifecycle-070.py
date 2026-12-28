@@ -43,7 +43,7 @@ class LifecycleTest(unittest.TestCase):
         p=mock.patch.object(m.audit,'apply',side_effect=lambda *a,**k:self.events.append('apply'))
         self.apply=p.start(); self.addCleanup(p.stop)
         self.l.preflight=mock.Mock(side_effect=lambda *a:self.events.append('preflight'))
-        self.l.status=mock.Mock(return_value=('patched','0.6.3',info(),m.TABLES))
+        self.l.status=mock.Mock(return_value=('patched','0.7.0',info('0.7.0','0.7.0'),m.TABLES))
         self.l.backup=mock.Mock(side_effect=lambda t:(self.events.append('backup'), 'digest')[1])
         self.l.restore=mock.Mock(side_effect=lambda:self.events.append('restore'))
         self.l.verify_key=mock.Mock(side_effect=lambda *a,**k:self.events.append('key'))
@@ -64,31 +64,31 @@ class LifecycleTest(unittest.TestCase):
         self.assertEqual(indexes,sorted(indexes))
 
     def test_upgrade_all_stages_before_reopen(self):
-        self.native_states=[info(available='0.7.0'),info('0.7.0','0.7.0')]
+        self.native_states=[info(available='0.7.1'),info('0.7.1','0.7.1')]
         self.l.run('upgrade')
         self.expect_order('preflight',('systemctl','stop','httpd','php-fpm'),'stopped','backup','restore',
                           'key','rebuild','native_register','check','apply',
                           ('systemctl','start','php-fpm'),('systemctl','start','httpd'))
         self.apply.assert_called_once_with(self.l.root,self.l.php,'fixture',6,
-                                          allow_empty=True,expected_version='0.7.0')
+                                          allow_empty=True,expected_version='0.7.1')
 
     def test_first_install_without_policy(self):
         absent=info(None,None,False,False)
         self.l.status.return_value=('original',None,absent,())
-        self.native_states=[info(None,'0.7.0',False),info('0.7.0','0.7.0')]
+        self.native_states=[info(None,'0.7.1',False),info('0.7.1','0.7.1')]
         self.l.run('install')
         self.l.backup.assert_called_once_with(())
         self.l.verify_key.assert_called_once_with((),create=True)
         self.expect_order('restore','native_register','check','apply',('systemctl','start','httpd'))
 
     def test_already_applied_idempotent(self):
-        self.l.status.return_value=('patched','0.7.0',info('0.7.0','0.7.0'),m.TABLES)
+        self.l.status.return_value=('patched','0.7.1',info('0.7.1','0.7.1'),m.TABLES)
         self.l.run('upgrade')
         self.assertEqual(self.events,['preflight'])
         self.l.backup.assert_not_called()
 
     def test_data_change_blocks_reopen(self):
-        self.native_states=[info(available='0.7.0'),info('0.7.0','0.7.0')]
+        self.native_states=[info(available='0.7.1'),info('0.7.1','0.7.1')]
         self.l.data_digest.return_value='changed'
         with self.assertRaises(m.PatchError): self.l.run('upgrade')
         self.apply.assert_not_called()
@@ -96,21 +96,21 @@ class LifecycleTest(unittest.TestCase):
         self.subrun.assert_called_with(['systemctl','stop','httpd','php-fpm'],check=False)
 
     def test_db_version_mismatch_blocks_apply(self):
-        wrong=info('0.7.0','0.7.0'); wrong['db_version']=6
-        self.native_states=[info(available='0.7.0'),wrong]
+        wrong=info('0.7.1','0.7.1'); wrong['db_version']=6
+        self.native_states=[info(available='0.7.1'),wrong]
         with self.assertRaises(m.PatchError): self.l.run('upgrade')
         self.check.assert_not_called()
         self.assertNotIn(('systemctl','start','httpd'),self.events)
 
     def test_check_failure_keeps_services_stopped(self):
-        self.native_states=[info(available='0.7.0'),info('0.7.0','0.7.0')]
+        self.native_states=[info(available='0.7.1'),info('0.7.1','0.7.1')]
         self.check.side_effect=m.PatchError('fixture check failed')
         with self.assertRaises(m.PatchError): self.l.run('upgrade')
         self.apply.assert_not_called()
         self.assertNotIn(('systemctl','start','php-fpm'),self.events)
 
     def test_restart_failure_stops_both(self):
-        self.native_states=[info(available='0.7.0'),info('0.7.0','0.7.0')]
+        self.native_states=[info(available='0.7.1'),info('0.7.1','0.7.1')]
         cmd=m.command
         orig=cmd.side_effect
         def fail(args,**kw):
@@ -163,8 +163,11 @@ class LifecycleTest(unittest.TestCase):
         target.symlink_to(self.root)
         with self.assertRaises(m.PatchError): m.inspect_plugin_path(self.l.root)
         target.unlink(); target.mkdir()
-        (target/'plugin.php').write_text("<?php\n$id = 'mfa10';\n$version = '0.7.0';\n")
-        self.assertEqual(m.inspect_plugin_path(self.l.root,True),'0.7.0')
+        (target/'plugin.php').write_text("<?php\n$id = 'mfa10';\n$version = '0.7.1';\n")
+        self.assertEqual(m.inspect_plugin_path(self.l.root,True),'0.7.1')
+        for version in ('0.6.3','0.7.0'):
+            (target/'plugin.php').write_text("<?php\n$id = 'mfa10';\n$version = '"+version+"';\n")
+            self.assertEqual(m.inspect_plugin_path(self.l.root,True),version)
         target.chmod(0o777)
         with self.assertRaises(m.PatchError): m.inspect_plugin_path(self.l.root,True)
 

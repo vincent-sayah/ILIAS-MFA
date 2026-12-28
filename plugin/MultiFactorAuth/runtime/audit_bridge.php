@@ -6,7 +6,7 @@ declare(strict_types=1);
 // 10.2 recipe. This file must never be directly executable as a web endpoint.
 foreach (['FactorStore','TotpService','SecretCipher','PilotEnrollment','LoginContext',
     'LoginAttemptLimiter','LoginChallenge','LoginSessionProof','SqlLoginAttemptLimiter',
-    'SqlChallengeStore','SqlUserPolicyStore','RecoveryCodes','AuditStore','EnrollmentStore','LoginChallenge061','ProvisioningQr'] as $name) {
+    'SqlAttemptGate071','SqlChallengeStore','SqlUserPolicyStore','RecoveryCodes','AuditStore','EnrollmentStore','LoginChallenge061','ProvisioningQr'] as $name) {
     $class = 'IliasMfa\\' . $name;
     $path = __DIR__ . '/src/' . $name . '.php';
     if (class_exists($class, false) || interface_exists($class, false)) {
@@ -38,6 +38,8 @@ use IliasMfa\PilotEnrollment;
 use IliasMfa\SecretCipher;
 use IliasMfa\SqlChallengeStore;
 use IliasMfa\SqlLoginAttemptLimiter;
+use IliasMfa\SqlAttemptGate071;
+use IliasMfa\LoginAttemptLimiter;
 use IliasMfa\SqlUserPolicyStore;
 use IliasMfa\TotpService;
 
@@ -51,6 +53,7 @@ final class ilMfa61Bridge
     private static ?object $standard = null;
     private static ?LoginContext $grant = null;
     private static array $enrollmentCodes = [];
+    private static bool $blockedLogged = false;
 
     /** Fixed diagnostic codes only. No account data, exception message,
      *  session identifier, key, password, TOTP or SQL result in logs. */
@@ -195,10 +198,10 @@ final class ilMfa61Bridge
         return new RecoveryCodes(hash_hkdf('sha256', self::key(), 32, 'ILIAS-MFA/recovery/v1'));
     }
 
-    private static function engine(?callable $setupVerifier = null): LoginChallenge061
+    private static function engine(?callable $setupVerifier = null, ?LoginAttemptLimiter $gate = null): LoginChallenge061
     {
         $db = self::db();
-        $limiter = new SqlLoginAttemptLimiter((string) CLIENT_ID,
+        $limiter = $gate ?? new SqlLoginAttemptLimiter((string) CLIENT_ID,
             static fn(string $sql, array $types, array $values): int => $db->manipulateF($sql, $types, $values));
         $pilot = new PilotEnrollment(new TotpService(), new SecretCipher(self::key()), new ilMfa10FactorStore($db));
         return new LoginChallenge061($limiter,
@@ -323,9 +326,42 @@ final class ilMfa61Bridge
             return false;
         }
         try {
+            $gate = new SqlAttemptGate071(self::db(),(string) CLIENT_ID);
+            $result = $gate->run($uid, static fn(): bool => self::submitLocked($uid,$epoch,$csrf,$code,$gate));
+            if (!$result) self::blockedSeconds($uid,$epoch);
+            return $result;
+        } catch (Throwable $e) {
+            self::$grant = null;
+            self::diagnostic('submit_failed');
+            self::journal('login_failed',$uid);
+            return false;
+        }
+    }
+
+    /** Called only after a native password-bound, server-side pending identity. */
+    public static function blockedSeconds(int $uid, string $epoch): int
+    {
+        if (self::pendingUser() !== $uid) return 0;
+        try {
+            self::context($uid,$epoch,null,true);
+            $seconds = (new SqlAttemptGate071(self::db(),(string) CLIENT_ID))->remaining($uid,time());
+            if ($seconds > 0 && !self::$blockedLogged) {
+                self::$blockedLogged = true;
+                self::journal('login_blocked',$uid);
+            }
+            return $seconds;
+        } catch (Throwable $e) {
+            self::diagnostic('attempt_status_unavailable');
+            return 0;
+        }
+    }
+
+    private static function submitLocked(int $uid, string $epoch, string $csrf, string $code, SqlAttemptGate071 $gate): bool
+    {
+        try {
             $ctx = self::context($uid, $epoch, null, true);
             $store = self::store();
-            $engine = self::engine();
+            $engine = self::engine(null,$gate);
             $row = $store->read($ctx);
             $now = time();
             if ($row === null || !$engine->isPending($row['state'], $ctx, $now)
@@ -346,7 +382,7 @@ final class ilMfa61Bridge
                     if (preg_match('/\A[0-9]{6}\z/',$otp) !== 1) return false;
                     $counter = (new TotpService())->matchCounter($secret,$otp,$at);
                     return $counter !== null;
-                });
+                },$gate);
                 $ok = $setupEngine->submit($state,$ctx,$csrf,$code,$now);
                 if (!$ok) {
                     $store->finish($ctx,$claim,$state);
@@ -358,6 +394,7 @@ final class ilMfa61Bridge
                     $recovery['hashes'],$now,static fn(): bool =>
                         $ctx->bindings() === self::context($uid,$epoch,null,true)->bindings())) return false;
                 self::$enrollmentCodes = $recovery['codes'];
+                $gate->accept($uid);
                 ilSession::clear(self::PENDING);
                 // Even a confirmed enrollment NEVER authenticates the
                 // credential-only session. Require a new password + TOTP.
@@ -372,6 +409,7 @@ final class ilMfa61Bridge
             if ($ctx->bindings() !== self::context($uid, $epoch)->bindings()) {
                 return false;
             }
+            $gate->accept($uid);
             self::$grant = $ctx;
             EnrollmentStore::audit('login_verified',$uid,$uid);
             self::journal('login_verified',$uid);

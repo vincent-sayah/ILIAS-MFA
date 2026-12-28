@@ -2,7 +2,7 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.7.0, candidat à la qualification du cycle de maintenance automatisé (ILIAS 10.2 mono-client).**
+**Statut : 0.7.1, candidat correctif du quota de validation MFA (ILIAS 10.2 mono-client).**
 La recette mono-compte 0.5.0-r1 a passé neuf scénarios, alpha2 onze tests
 multi-utilisateurs, puis 0.6.1 quinze scénarios fonctionnels le 24 décembre
 2026 et 0.6.2 neuf scénarios le 25 décembre 2026.
@@ -11,14 +11,23 @@ système-administrateur, des filtres UTC et un export CSV borné. Les cinq
 correctifs du cœur restent ceux de 0.6.2 ; AuthenticationHook reste inactif.
 Les contrôles PHP et MariaDB natifs, le contrôle du raccord et les 14 scénarios
 fonctionnels 0.6.3 ont été confirmés sur la VM le 25 décembre 2026.
-ILIAS 10.12, les accès alternatifs, le cycle complet d'installation
-et désinstallation et l'audit de sécurité restent à qualifier. Cette version
+ILIAS 10.12, les accès alternatifs, l'installation sur instance vierge
+et l'audit de sécurité restent à qualifier. Cette version
 de développement n'est pas destinée à la production.
 
 0.7.0 conserve le runtime d'authentification et le journal 0.6.3 (DB-Version 7)
 mais automatise le cycle install/upgrade/uninstall par CLI de maintenance.
-Le bootstrap natif et le cycle complet restent à qualifier sur VM.
-Suivre le [guide 0.7.0](docs/pilot-0.7.0.md) avant toute intervention.
+Le 28 décembre 2026, la VM a confirmé mise à jour, désinstallation avec
+cœur original, réinstallation avec données conservées et vérification de
+l'état natif. La qualification fonctionnelle a révélé le quota partagé
+incluant les succès ; attente de cinq minutes puis reprise confirmées.
+
+0.7.1 corrige ce quota sans migration DB : verrou MariaDB par compte,
+remise à zéro après validation réussie, blocage de cinq minutes à compter
+du cinquième échec de la fenêtre, délai restant et événements d'audit.
+Le nouveau raccord conserve la restauration de la recette 0.7.0.
+Suivre le [guide 0.7.1](docs/pilot-0.7.1.md) avant toute intervention.
+Les tests PHP/MariaDB et fonctionnels de 0.7.1 restent à qualifier sur VM.
 
 ## Objectifs
 
@@ -56,6 +65,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
 - [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)
+- [Pilote 0.7.1 : quota, tests et mise à jour](docs/pilot-0.7.1.md)
 - [Pilote 0.7.0 : cycle automatisé, sauvegarde et restauration](docs/pilot-0.7.0.md)
 - [Pilote 0.6.3 : journal d'audit, filtres, export CSV et maintenance](docs/pilot-0.6.3.md)
 - [Pilote 0.6.2 : paramètres personnels, renouvellement des codes et maintenance](docs/pilot-0.6.2.md)

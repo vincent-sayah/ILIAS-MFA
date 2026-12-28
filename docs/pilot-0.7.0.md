@@ -161,3 +161,16 @@ et sans connexion MariaDB, plus tests de régression du moteur de
 correction sur les sources officielles 10.2. Le bootstrap PHP natif et
 le cycle complet doivent être testés sur la VM par l'opérateur. Ce
 candidat ne constitue pas encore une homologation ni une version stable.
+
+
+## Résultats VM du 28 décembre 2026
+
+Mise à jour native 0.6.3 → 0.7.0, deuxième mise à jour idempotente,
+désinstallation (cœur original vérifié, cinq tables et clé conservées),
+puis réinstallation 0.7.0 avec cinq politiques obligatoires : confirmées
+sur ILIAS 10.2. DB-Version 7. Le test de récupération a cependant révélé un
+blocage partagé après cinq validations dans la fenêtre ; l'accès est revenu
+après cinq minutes et l'horloge était synchronisée. La qualification
+fonctionnelle complète demeure suspendue à la correction 0.7.1.
+L'installation sur instance vierge et le déploiement en production ne sont
+pas qualifiés. Pour la suite, utiliser le guide 0.7.1.

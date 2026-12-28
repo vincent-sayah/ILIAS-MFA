@@ -17,8 +17,8 @@ final class AuditStore
     public const PAGE = 100;
     public const EXPORT = 5000;
     public const EVENTS = [
-        'login_started','login_verified','login_failed','login_cancelled','session_issued',
-        'enrollment_failed','enrolled','recovery_used','personal_authorize','personal_recovery_renewed',
+        'login_started','login_verified','login_failed','login_blocked','login_cancelled','session_issued',
+        'enrollment_failed','enrolled','recovery_used','personal_authorize','personal_recovery_renewed','personal_blocked',
         'authorize','enable','disable','reset','audit_export',
     ];
     public function __construct(private readonly ilDBInterface $db) {}

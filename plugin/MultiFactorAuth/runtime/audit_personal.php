@@ -13,7 +13,7 @@ use IliasMfa\AuditStore;
 use IliasMfa\PersonalAction;
 use IliasMfa\RecoveryCodes;
 use IliasMfa\SecretCipher;
-use IliasMfa\SqlLoginAttemptLimiter;
+use IliasMfa\SqlAttemptGate071;
 use IliasMfa\TotpService;
 
 final class ilMfa62Personal
@@ -124,41 +124,55 @@ final class ilMfa62Personal
                     && ($posted['mfa62_confirm'] ?? null) === 'yes'
                     && (($op === 'enable' && $canEnable) || ($op === 'renew' && $canRenew));
                 if ($valid) {
-                    $limiter = new SqlLoginAttemptLimiter($client,
-                        static fn(string $sql,array $types,array $values): int => $db->manipulateF($sql,$types,$values));
-                    if (!$limiter->reserve($client,$uid,$now)) {
-                        $message = $t('Trop de tentatives. Patientez cinq minutes.','Too many attempts. Wait five minutes.');
-                    } elseif (is_string($password) && $password !== '' && strlen($password) <= 4096) {
+                    $gate = new SqlAttemptGate071($db,$client);
+                    $result = $gate->run($uid,static function () use (
+                        $gate,$uid,$client,$now,$password,$op,$code,$revision,$store,$user,$auth,$rescue,$epoch
+                    ): array {
+                        if (!$gate->reserve($client,$uid,$now)) return ['blocked'=>true];
+                        if (!is_string($password) || $password === '' || strlen($password) > 4096) return [];
                         $verify = static fn(array $row): bool => self::eligible($user,$auth,$rescue)
                             && ($op !== 'renew' || ilMfa61Bridge::resume($uid,$epoch))
                             && self::password($row,$password);
                         if ($op === 'enable') {
-                            // Never impose enrollment when the encryption key
-                            // cannot be read. The login step needs it.
                             self::key();
-                        }
-                        if ($op === 'enable' && $store->personalAuthorize($uid,$now,$verify)) {
-                            // Mandatory setup now exists. End this password-only
-                            // session; the normal native login performs enrollment.
-                            ilSession::clear('mfa10_pending_uid');
-                            $auth->setAuthenticated(false,$uid);
-                            header('Location: login.php',true,303);
-                            exit;
+                            if ($store->personalAuthorize($uid,$now,$verify)) {
+                                // This transition only succeeds on an account without policy/factor.
+                                $gate->accept($uid);
+                                return ['enabled'=>true];
+                            }
                         }
                         if ($op === 'renew' && is_string($code)) {
                             $key = self::key();
                             $codes = $store->personalRenew($uid,$client,$revision,$code,$now,new SecretCipher($key),
                                 new TotpService(),new RecoveryCodes(hash_hkdf('sha256',$key,32,'ILIAS-MFA/recovery/v1')),$verify);
                             if ($codes !== null) {
-                                $html .= '<div role="status" class="alert alert-success">'
-                                    . $t('Nouveaux codes enregistrés. Les anciens codes ne sont plus valides.',
-                                        'New codes saved. Previous codes are no longer valid.') . '</div><p>'
-                                    . $t('Conservez ces huit codes hors ligne. Ils ne seront plus affichés.',
-                                        'Save these eight codes offline. They will not be shown again.') . '</p><ul>';
-                                foreach ($codes as $item) $html .= '<li><code>' . self::esc($item) . '</code></li>';
-                                return $html . '</ul>';
+                                $gate->accept($uid);
+                                return ['codes'=>$codes];
                             }
                         }
+                        return [];
+                    });
+                    // No exit or native redirect while the DB lock is held.
+                    if ($result['enabled'] ?? false) {
+                        ilSession::clear('mfa10_pending_uid');
+                        $auth->setAuthenticated(false,$uid);
+                        header('Location: login.php',true,303);
+                        exit;
+                    }
+                    if (isset($result['codes'])) {
+                        $html .= '<div role="status" class="alert alert-success">'
+                            . $t('Nouveaux codes enregistrés. Les anciens codes ne sont plus valides.',
+                                'New codes saved. Previous codes are no longer valid.') . '</div><p>'
+                            . $t('Conservez ces huit codes hors ligne. Ils ne seront plus affichés.',
+                                'Save these eight codes offline. They will not be shown again.') . '</p><ul>';
+                        foreach ($result['codes'] as $item) $html .= '<li><code>' . self::esc($item) . '</code></li>';
+                        return $html . '</ul>';
+                    }
+                    $remaining = $gate->remaining($uid,time());
+                    if ($remaining > 0) {
+                        (new AuditStore($db))->record('personal_blocked',$uid,$uid,time());
+                        $message = $t('Trop de tentatives. Patientez ','Too many attempts. Wait ')
+                            . $remaining . $t(' secondes.',' seconds.');
                     }
                 }
                 if ($message === '') $message = $t('Opération refusée. Vérifiez le mot de passe, le code et l’état du compte.',
