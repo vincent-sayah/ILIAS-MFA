@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MultiFactorAuth 0.7.1: coordinated lifecycle on the isolated ILIAS 10.2 VM.
+"""MultiFactorAuth 0.8.0: coordinated lifecycle on isolated ILIAS 10.2 / 10.12.
 
 Native registration uses the web account, never a privileged PHP web action.
 Both the legacy and 0.7.1 recipes are recognized for restoration.
@@ -23,11 +23,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'plugin/MultiFactorAuth/maintenance'))
 import audit_core as audit
 from core_patch import PatchError, require, trusted, read_file, sync_dir
-from login_core import PLUGIN, RUNTIME, STATE, original_version, stopped
+from login_core import PLUGIN, RUNTIME, STATE, stopped
 from enrollment_core import validate_rescue_id
 
-VERSION = '0.7.1'
-VERSIONS = ('0.6.3', '0.7.0', VERSION)
+VERSION = '0.8.0'
+VERSIONS = ('0.6.3', '0.7.0', '0.7.1', VERSION)
 TABLES = tuple('auth_authhk_mfa10_' + suffix for suffix in
                ('audit', 'login_attempt', 'login_chal', 'policy', 'totp'))
 KEY = '/etc/ilias-mfa/master.key'
@@ -115,7 +115,7 @@ def inspect_plugin_path(root, strict=False):
         require(b"$id = 'mfa10';" in data, 'Identité du plugin inattendue.')
         versions = re.findall(rb"\$version = '([^']+)';", data)
         require(len(versions) == 1 and versions[0].decode('ascii') in VERSIONS,
-                'Seules les versions 0.6.3, 0.7.0 et 0.7.1 sont prises en charge.')
+                'Seules les versions 0.6.3, 0.7.0, 0.7.1 et 0.8.0 sont prises en charge.')
         if strict:
             for parent, directories, files in os.walk(target, followlinks=False):
                 for name in directories:
@@ -166,7 +166,7 @@ class Lifecycle:
         validate_rescue_id(self.rescue)
         require(os.geteuid() == 0, 'Exécuter en root sur la VM isolée.')
         trusted_chain(self.root)
-        original_version(self.root)
+        self.core_version = audit.core_version(self.root)
         self.mysql = shutil.which('mysql') or shutil.which('mariadb')
         self.dump = shutil.which('mysqldump') or shutil.which('mariadb-dump')
         self.composer = shutil.which('composer')
@@ -198,6 +198,7 @@ class Lifecycle:
             value = json.loads(lines[0])
             require(isinstance(value,dict) and value.get('client') == self.client
                     and value.get('database') == self.database
+                    and value.get('ilias_version') == self.core_version
                     and all(type(value.get(k)) is bool for k in ('known','installed','activated'))
                     and value.get('current') in (None,) + VERSIONS
                     and value.get('available') in (None,) + VERSIONS
@@ -299,19 +300,22 @@ class Lifecycle:
                 'État natif de version incohérent.')
         require((source is not None)==info['known'] and source==info['available'],
                 'État du plugin et autoloader différents : vérifier les artefacts.')
+        require(self.core_version == '10.2' or (source in (None, VERSION)
+                and info['current'] in (None, VERSION)),
+                'ILIAS 10.12 nécessite le candidat 0.8.0 ; ne pas migrer ILIAS avec un raccord actif.')
         require(not info['installed'] or info['db_version']==7,'DB-Version 7 nécessaire.')
         require(core!='patched' or (info['installed'] and uid==self.rescue),
                 'Runtime actif sans plugin installé ou compte de secours différent.')
         if core == 'patched':
             mode = json.loads(read_file(os.path.join(self.root,RUNTIME,audit.MODE_FILE)).decode('utf-8'))
-            require(source == info['current'] and mode.get('schema') == (4 if source == VERSION else 3),
+            require(source == info['current'] and mode.get('schema') == (4 if source in ('0.7.1', VERSION) else 3),
                     'Version native et descripteur runtime incohérents.')
         if tables:
             audit.database_preflight(self.database,self.rescue,allow_empty=True)
         elif info['installed'] or core=='patched':
             raise PatchError('Tables MFA absentes pour un plugin installé.')
         self.verify_key(tables)
-        print('Cœur : '+core+' ; plugin : '+str(source)+' ; état natif : '+str(info['current'])+
+        print('ILIAS '+self.core_version+' ; Cœur : '+core+' ; plugin : '+str(source)+' ; état natif : '+str(info['current'])+
               ' ; DB-Version : '+str(info['db_version'])+' ; tables MFA : '+str(len(tables)),flush=True)
         return core, source, info, tables
 
@@ -339,6 +343,17 @@ class Lifecycle:
             require(os.path.isfile(os.path.join(REPO,'composer.lock')) and
                     os.path.isfile(os.path.join(REPO,'vendor/autoload.php')),
                     'Installer les dépendances épinglées dans le dépôt ILIAS-MFA auparavant.')
+            self.account_schema()
+
+    def account_schema(self):
+        # Verify the runtime's native account projection before downtime,
+        # including on a fresh instance with no MFA tables yet. No row or
+        # password/hash is selected from usr_data.
+        require(self.sql("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()"
+                         " AND TABLE_NAME='usr_data' AND COLUMN_NAME IN"
+                         " ('usr_id','login','passwd','passwd_enc_type','passwd_salt','active','auth_mode');") == '7',
+                'Colonnes natives de compte ILIAS incompatibles avec le runtime MFA.')
+        print('OK SQL : projection du compte local (colonnes uniquement).',flush=True)
 
     def rebuild(self):
         # Same artifact-generation procedure already qualified in 0.6.3.
@@ -357,11 +372,11 @@ class Lifecycle:
         if action=='install':
             require(core=='original' and not info['installed'],'Installation : utiliser upgrade si déjà installé.')
         elif action=='upgrade':
-            require(source in VERSIONS and info['installed'],'Mise à jour : plugin 0.6.3/0.7.0/0.7.1 installé requis.')
+            require(source in VERSIONS and info['installed'],'Mise à jour : plugin 0.6.3/0.7.0/0.7.1/0.8.0 installé requis.')
         else:
             require(source in VERSIONS,'Désinstallation : plugin présent requis.')
         if action!='uninstall' and source==VERSION and info['current']==VERSION and core=='patched':
-            print('0.7.1 déjà appliquée et vérifiée : aucune modification. '
+            print('0.8.0 déjà appliquée et vérifiée : aucune modification. '
                   'Si services arrêtés, contrôler pourquoi avant redémarrage.',flush=True)
             return
         if action != 'uninstall':
@@ -369,6 +384,9 @@ class Lifecycle:
             command([self.php,os.path.join(REPO,'tests/test-rate-limit-071.php')])
             command([self.php,os.path.join(REPO,'tests/test-rate-limit-native-mariadb.php'),
                      self.root,'--confirm-isolated-vm'])
+            if self.core_version == '10.12':
+                command([self.php,os.path.join(REPO,'tests/test-audit-native-mariadb.php'),
+                         self.root,'--confirm-isolated-vm'])
         # After this boundary, never restart an unqualified or original core
         # on upgrade failure, since doing so would remove MFA enforcement.
         try:
@@ -410,7 +428,7 @@ class Lifecycle:
                 self.native('register')
                 result = self.native('status')
                 require(result['installed'] and not result['activated'] and result['current']==VERSION
-                        and result['db_version']==7,'Enregistrement natif 0.7.1/DB 7 non confirmé.')
+                        and result['db_version']==7,'Enregistrement natif 0.8.0/DB 7 non confirmé.')
                 require(self.tables()==TABLES,'Tables MFA incomplètes.')
                 if tables:
                     require(self.data_digest(tables)==before,'Données MFA modifiées : restauration du snapshot requise.')
@@ -419,7 +437,7 @@ class Lifecycle:
                 require(inspect_core(self.root,self.php)==('patched',self.rescue),'Raccord non vérifié.')
                 if tables:
                     require(self.data_digest(tables)==before,'Données MFA modifiées pendant les contrôles.')
-                print('0.7.1 installée, DB 7 ; MFA rétabli avant réouverture.',flush=True)
+                print('0.8.0 installée, DB 7 ; MFA rétabli avant réouverture.',flush=True)
             command(['systemctl','start','php-fpm'])
             command(['systemctl','start','httpd'])
             wait_for_web_services()
@@ -455,7 +473,7 @@ def main():
     if args.action=='check':
         lifecycle.status()
         lifecycle.preflight()
-        print('OK : préqualification du cycle 0.7.1 ; aucun correctif ni migration appliqué.')
+        print('OK : préqualification du cycle 0.8.0 ; aucun correctif ni migration appliqué.')
         return
     require(args.confirm_isolated_vm,'Confirmation explicite VM isolée requise.')
     with locked(args.root):

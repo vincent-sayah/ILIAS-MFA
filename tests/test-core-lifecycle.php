@@ -5,6 +5,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') {
     exit(2);
 }
+define('ILIAS_VERSION_NUMERIC', $argv[1] ?? '10.2');
 
 // Minimal stand-in for the ILIAS lifecycle. The actual plugin class is copied
 // to the same relative directory layout in a disposable tree.
@@ -18,6 +19,12 @@ class ilAuthPlugin
     public function testUpdate(): bool
     {
         return $this->beforeUpdate();
+    }
+
+    public function testInstall(): bool
+    {
+        $this->afterInstall();
+        return true;
     }
 
     public function testUninstall(): bool
@@ -51,8 +58,21 @@ try {
     require $classes . '/' . $class;
     $plugin = new ilMultiFactorAuthPlugin();
 
+    if (!in_array(ILIAS_VERSION_NUMERIC, ['10.2', '10.12'], true)) {
+        foreach (['testInstall', 'testUpdate', 'testUninstall', 'assertRestoredForConfiguration', 'configurationState'] as $method) {
+            try {
+                $plugin->$method();
+                throw new LogicException('Unsupported ILIAS version accepted.');
+            } catch (RuntimeException $exception) {
+                if ($exception->getMessage() !== 'unsupported_core_version') throw $exception;
+            }
+        }
+        echo "OK : version ILIAS intermédiaire refusée.\n";
+        return;
+    }
+
     $verify = static function (bool $blocked) use ($plugin): void {
-        foreach (['testUpdate', 'testUninstall', 'assertRestoredForConfiguration'] as $method) {
+        foreach (['testInstall', 'testUpdate', 'testUninstall', 'assertRestoredForConfiguration'] as $method) {
             $result = null;
             try {
                 $result = $plugin->$method();

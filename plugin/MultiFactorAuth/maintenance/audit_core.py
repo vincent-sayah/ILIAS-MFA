@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Root-only 0.7.1 qualification; restores 0.6.3/0.7.0 and 0.7.1 on exact ILIAS 10.2."""
+"""Root-only 0.8.0 qualification on exact ILIAS 10.2 / 10.12 originals."""
 import argparse
 import hashlib
 import json
@@ -15,38 +15,58 @@ from core_patch import CorePatch, STATE, PatchError, lint_php, read_file, requir
 from multi_core_patch import MultiCorePatch
 from personal_recipe_102 import recipe, PERSONAL
 import rate_recipe_102 as rate
-from login_core import REPO, RUNTIME, PLUGIN, original_version, stopped, copy_source
+import rate_recipe_1012 as rate1012
+from login_core import REPO, RUNTIME, PLUGIN, stopped, copy_source
 import personal_core as previous
 from enrollment_core import database_preflight as prior_database_preflight, validate_rescue_id
 
 BUNDLE_PREFIX = 'mfa071-102-'
 LEGACY_PREFIX = 'mfa063-102-'
+BUNDLE_1012 = 'mfa080-1012-'
 MODE_FILE = 'policy-mode.json'
 
+
+def core_version(root):
+    versions = re.findall(rb'^\s*const\s+ILIAS_VERSION_NUMERIC\s*=\s*"([^"]+)"\s*;',
+                          read_file(os.path.join(root, 'ilias_version.php')), re.M)
+    require(versions in ([b'10.2'], [b'10.12']), 'Seules les versions exactes ILIAS 10.2 et 10.12 sont prises en charge.')
+    return versions[0].decode('ascii')
+
+
+def latest_recipe(version, rescue, epoch):
+    require(version in ('10.2', '10.12'), 'Version non prise en charge.')
+    return (rate.recipe if version == '10.2' else rate1012.recipe)(rescue, epoch)
+
+
 def config(root, rescue=None, new=False):
+    version = core_version(root)
+    prefixes = (LEGACY_PREFIX, BUNDLE_PREFIX) if version == '10.2' else (BUNDLE_1012,)
+    current = BUNDLE_PREFIX if version == '10.2' else BUNDLE_1012
     state = os.path.join(root, STATE)
     if os.path.lexists(state):
         trusted(state, directory=True, private=True)
         path = os.path.join(state, 'manifest.json')
         trusted(path, private=True)
         manifest = json.loads(read_file(path).decode('utf-8'))
-        match = re.fullmatch(r'(mfa063-102-|mfa071-102-)([1-9][0-9]{0,9})-([0-9a-f]{64})', manifest.get('bundle', ''))
-        require(manifest.get('schema') == 2 and match is not None,
-                'Transaction différente : restaurer avec son gestionnaire d’origine (personal_core.py pour 0.6.2).')
+        match = re.fullmatch(r'(mfa063-102-|mfa071-102-|mfa080-1012-)([1-9][0-9]{0,9})-([0-9a-f]{64})', manifest.get('bundle', ''))
+        require(manifest.get('schema') == 2 and match is not None and match[1] in prefixes
+                and manifest.get('version') == version,
+                'Transaction ou version différente : restaurer sur la version d’origine avec son gestionnaire.')
         prefix, uid, epoch = match[1], int(match[2]), match[3]
         validate_rescue_id(uid)
         return prefix, uid, epoch
     if new:
         validate_rescue_id(rescue)
-        return BUNDLE_PREFIX, rescue, secrets.token_hex(32)
-    return BUNDLE_PREFIX, 99, '0' * 64  # original file inspection only
+        return current, rescue, secrets.token_hex(32)
+    return current, 99, '0' * 64  # original file inspection only
 
 
 def manager(root, php, rescue=None, new=False):
     prefix, uid, epoch = config(root, rescue, new)
     bundle = prefix + str(uid) + '-' + epoch
-    selected = recipe if prefix == LEGACY_PREFIX else rate.recipe
-    return MultiCorePatch(root, '10.2', bundle, selected(uid, epoch), lambda p: lint_php(p, php)), uid, epoch
+    version = core_version(root)
+    specs = recipe(uid, epoch) if prefix == LEGACY_PREFIX else latest_recipe(version, uid, epoch)
+    return MultiCorePatch(root, version, bundle, specs, lambda p: lint_php(p, php)), uid, epoch
 
 
 def database_preflight(database, rescue, allow_empty=False):
@@ -112,14 +132,14 @@ def verify_mode(root, specs, rescue, epoch):
 
 
 def check(root, php, database, rescue, allow_empty=False):
-    original_version(root)
+    version = core_version(root)
     require(not os.path.lexists(os.path.join(root, STATE)) and not os.path.lexists(os.path.join(root, RUNTIME)),
             'Restaurez d’abord toute transaction active.')
     database_preflight(database, rescue, allow_empty=allow_empty)
     with tempfile.TemporaryDirectory(prefix='mfa-enrollment-check-') as tmp:
         epoch = 'a' * 64
         fixture_rescue = 99
-        specs = rate.recipe(fixture_rescue, epoch)
+        specs = latest_recipe(version, fixture_rescue, epoch)
         shutil.copyfile(os.path.join(root, 'ilias_version.php'), os.path.join(tmp, 'ilias_version.php'))
         for spec in specs:
             original = read_file(os.path.join(root, spec.path))
@@ -130,7 +150,7 @@ def check(root, php, database, rescue, allow_empty=False):
                 handle.write(original)
             os.chmod(dest, 0o644)
             print('OK référence : ' + spec.path, flush=True)
-        m = MultiCorePatch(tmp, '10.2', 'mfa071-check', specs, lambda p: lint_php(p, php))
+        m = MultiCorePatch(tmp, version, 'mfa080-check', specs, lambda p: lint_php(p, php))
         stage_policy(os.path.join(tmp, RUNTIME), tmp, specs, fixture_rescue, epoch, php, strict=False)
         require(m.apply() == 'applied', 'Échec de l’application sur copie.')
         verify_mode(tmp, specs, fixture_rescue, epoch)
@@ -159,13 +179,14 @@ def check(root, php, database, rescue, allow_empty=False):
     print('OK : qualification isolée ; cœur et base ILIAS inchangés.')
 
 
-def apply(root, php, database, rescue, allow_empty=False, expected_version='0.7.1'):
+def apply(root, php, database, rescue, allow_empty=False, expected_version='0.8.0'):
+    version = core_version(root)
     stopped()
     require(not os.path.lexists(os.path.join(root, STATE)), 'Transaction déjà active : restaurer avant apply.')
     require(not os.path.lexists(os.path.join(root, RUNTIME)), 'Runtime résiduel : restaurer avant apply.')
     installed = os.path.join(root, PLUGIN, 'plugin.php')
     with open(installed, 'rb') as handle:
-        require(expected_version == '0.7.1', 'Version de maintenance non prise en charge.')
+        require(expected_version == '0.8.0', 'Version de maintenance non prise en charge.')
         require(("$version = '" + expected_version + "';").encode("ascii") in handle.read(),
                 'Installer et mettre à jour le plugin attendu.')
     database_preflight(database, rescue, allow_empty=allow_empty)
@@ -189,7 +210,7 @@ def apply(root, php, database, rescue, allow_empty=False, expected_version='0.7.
                     shutil.rmtree(runtime)
                     sync_dir(root)
                 raise
-            print('ILIAS 10.2 — politique, paramètres personnels et journal appliqués ; secours ID {}.'.format(uid))
+            print('ILIAS {} — politique, paramètres personnels et journal appliqués ; secours ID {}.'.format(version, uid))
             print('État : ' + result)
         finally:
             if os.path.isdir(temporary):
@@ -210,7 +231,7 @@ def restore(root, php):
             os.rename(runtime, os.path.join(archive, 'runtime'))
             sync_dir(archive)
             sync_dir(root)
-        print('ILIAS 10.2 — cœur original vérifié. État : ' + result)
+        print('ILIAS {} — cœur original vérifié. État : {}'.format(m.version, result))
     CorePatch.locked(m, operation)
 
 
@@ -226,7 +247,7 @@ def main():
     require(os.geteuid() == 0, 'Exécuter en root sur la VM de qualification.')
     root = os.path.abspath(args.root)
     require(root == os.path.realpath(root), 'Racine avec lien symbolique.')
-    original_version(root)
+    core_version(root)
     if args.action == 'check':
         check(root, args.php, args.database, args.rescue_user_id)
     elif args.action == 'apply':
@@ -237,7 +258,7 @@ def main():
     else:
         m, uid, epoch = manager(root, args.php)
         states = m.status()
-        print('ILIAS 10.2 : ' + ', '.join(states))
+        print('ILIAS {} : {}'.format(m.version, ', '.join(states)))
         present = os.path.isdir(os.path.join(root, RUNTIME))
         print('Runtime : ' + ('présent' if present else 'absent'))
         if os.path.lexists(m.state):

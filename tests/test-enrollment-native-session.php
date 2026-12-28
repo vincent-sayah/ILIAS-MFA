@@ -79,8 +79,14 @@ ilSession::set('_authsession_authenticated', true);
 ilSession::set('_authsession_expired', 0);
 session_write_close();
 assertPolicySession($native->init() && $native->getUserId() === ANONYMOUS_USER_ID, 'old session not rejected');
+if (method_exists($native, 'isFullyAuthenticated')) {
+    assertPolicySession(!$native->isFullyAuthenticated(), '10.12 reports unproved session as fully authenticated');
+}
 $native->setAuthenticated(true, 103);
 assertPolicySession($native->getUserId() === 103 && $native->isValid(), 'ordinary account affected');
+if (method_exists($native, 'isFullyAuthenticated')) {
+    assertPolicySession($native->isFullyAuthenticated() && !$native->isAnonymouslyAuthenticated(), '10.12 ordinary account state');
+}
 // Activate a policy for an already signed-in account.
 ilMfa61Bridge::$policy[103] = 'new-policy';
 session_write_close();
@@ -104,6 +110,9 @@ foreach ([101, 102] as $uid) {
         'grant did not create regenerated session');
     session_write_close();
     assertPolicySession($native->init() && $native->getUserId() === $uid && $native->isValid(), 'MFA proof lost on resume');
+    if (method_exists($native, 'isFullyAuthenticated')) {
+        assertPolicySession($native->isFullyAuthenticated() && !$native->isAnonymouslyAuthenticated(), '10.12 MFA state');
+    }
     $native->setAuthenticated(true, 103);
     assertPolicySession(ilSession::get('mfa10_login_proof') === null, 'proof transferred to ordinary account');
 }
@@ -137,5 +146,8 @@ session_write_close();
 assertPolicySession($native->init() && $native->getUserId() === $rescue, 'rescue session cannot resume');
 $native->setAuthenticated(true, ANONYMOUS_USER_ID);
 assertPolicySession($native->getUserId() === ANONYMOUS_USER_ID, 'anonymous identity affected');
+if (method_exists($native, 'isFullyAuthenticated')) {
+    assertPolicySession(!$native->isFullyAuthenticated() && $native->isAnonymouslyAuthenticated(), '10.12 anonymous account state');
+}
 session_destroy();
 echo "OK : session native multi-comptes — activation, révocation, grants, révisions, panne de politique, secours et isolement.\n";

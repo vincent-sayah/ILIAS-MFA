@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Native lifecycle and rate-limit qualification (0.7.1).
+ * Native lifecycle and rate-limit qualification (0.8.0).
  *
  * This version deliberately exposes no authentication modes, does not
  * authenticate users through AuthenticationHook, and cannot be activated.
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 0.7.1: no alternate authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 0.8.0: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -71,6 +71,20 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
      * backup is not readable by PHP-FPM; the directory name is enough.
      * Never invoke a privileged process from an HTTP request.
      */
+    protected function afterInstall(): void
+    {
+        $this->requireRestoredCore();
+    }
+
+    private function requireSupportedCoreVersion(): void
+    {
+        // ILIAS metadata describes a range; only these two exact minor
+        // versions are eligible for this maintenance candidate.
+        if (!defined('ILIAS_VERSION_NUMERIC') || !in_array(ILIAS_VERSION_NUMERIC, ['10.2', '10.12'], true)) {
+            throw new RuntimeException($this->txt('unsupported_core_version'));
+        }
+    }
+
     protected function beforeUpdate(): bool
     {
         $this->requireRestoredCore();
@@ -91,6 +105,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
 
     private function requireRestoredCore(): void
     {
+        $this->requireSupportedCoreVersion();
         // classes/MultiFactorAuth/AuthenticationHook/Authentication/Services/
         // plugins/global/Customizing/public -> ILIAS installation root.
         $root = dirname(__DIR__, 9);
@@ -118,10 +133,11 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
         }
     }
 
-    /** Only an original core or a verified 0.7.1 deployment permits
+    /** Only an original core or a verified 0.8.0 deployment permits
      * configuration. The active mode permits policy changes; enrollment occurs at login. */
     public function configurationState(): array
     {
+        $this->requireSupportedCoreVersion();
         try {
             $this->requireRestoredCore();
             return ['active' => false, 'rescue' => 0, 'epoch' => 'original'];

@@ -27,9 +27,9 @@ for candidate in "$root/ilias_version.php" "$root/public/ilias_version.php"; do
 done
 if [[ -n "$version_file" ]]; then
     grep -E 'ILIAS_VERSION(_NUMERIC)?[[:space:]]*=' "$version_file" || warn 'Constantes de version non identifiées.'
-    if ! grep -Eq 'ILIAS_VERSION_NUMERIC[[:space:]]*=[[:space:]]*"10\.2"' "$version_file"; then
+    if ! grep -Eq 'ILIAS_VERSION_NUMERIC[[:space:]]*=[[:space:]]*"10\.(2|12)"' "$version_file"; then
         # La version est affichée ci-dessus ; cette vérification n'est pas une certification.
-        warn 'La version cible 10.2 n’a pas été confirmée par le diagnostic.'
+        warn 'Une version cible exacte 10.2 ou 10.12 n’a pas été confirmée par le diagnostic.'
     fi
 else
     warn 'Fichier ilias_version.php introuvable ou non lisible.'

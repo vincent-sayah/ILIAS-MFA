@@ -1,5 +1,11 @@
 # Pilote 0.7.1 — quota MFA et blocage explicite
 
+**Historique :** le contrôle corrigé a été confirmé sur les services réels
+de la VM (20 tests OK). Pour une nouvelle intervention, utiliser le
+[guide 0.8.0](pilot-0.8.0.md) et le gestionnaire actuel. Les commandes
+ci-dessous décrivent la qualification de la 0.7.1 au commit `fa26e96` ;
+ne pas utiliser un ancien gestionnaire sur un cœur 0.8.0.
+
 **Candidat pour la VM isolée ILIAS 10.2, authentification locale uniquement,
 un client par cœur. DB-Version 7, aucune migration SQL. Pas de production.**
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// CLI-only adapter to the exact native v10.2 component APIs. Run as the
+// CLI-only adapter to the native v10.2/v10.12 component APIs. Run as the
 // existing web account, never through an HTTP endpoint or as root.
 function mfaLifecycleRequire(bool $ok, string $reason): void
 {
@@ -30,7 +30,7 @@ try {
     $_GET['client_id'] = $client;
     ilInitialisation::initILIAS();
     global $DIC;
-    mfaLifecycleRequire(ILIAS_VERSION_NUMERIC === '10.2'
+    mfaLifecycleRequire(in_array(ILIAS_VERSION_NUMERIC, ['10.2', '10.12'], true)
         && CLIENT_ID === $client && realpath(ILIAS_ABSOLUTE_PATH) === $root,
         'native_root_client_version_mismatch');
     // Reject shared/multiple clients even if a single client is requested.
@@ -52,7 +52,7 @@ try {
     $id = 'mfa10';
     $path = $root . '/public/Customizing/global/plugins/Services/Authentication/AuthenticationHook/MultiFactorAuth';
     $info = $repo->hasPluginId($id) ? $repo->getPluginById($id) : null;
-    $summary = ['client' => CLIENT_ID, 'database' => $database, 'known' => $info !== null,
+    $summary = ['client' => CLIENT_ID, 'database' => $database, 'ilias_version' => ILIAS_VERSION_NUMERIC, 'known' => $info !== null,
         'installed' => false, 'activated' => false, 'current' => null, 'available' => null, 'db_version' => null];
     if ($info !== null) {
         mfaLifecycleRequire($info->getName() === 'MultiFactorAuth'
@@ -74,14 +74,15 @@ try {
             mfaLifecycleRequire(!file_exists($root . '/' . $name) && !is_link($root . '/' . $name),
                 'core_not_restored');
         }
-        mfaLifecycleRequire(in_array($summary['available'], ['0.6.3', '0.7.0', '0.7.1'], true)
-            && (!$summary['installed'] || in_array($summary['current'], ['0.6.3','0.7.0','0.7.1'], true)),
+        $supported = ILIAS_VERSION_NUMERIC === '10.2' ? ['0.6.3', '0.7.0', '0.7.1', '0.8.0'] : ['0.8.0'];
+        mfaLifecycleRequire(in_array($summary['available'], $supported, true)
+            && (!$summary['installed'] || in_array($summary['current'], $supported, true)),
             'unsupported_plugin_version');
         $plugin = $DIC['component.factory']->getPlugin($id);
         mfaLifecycleRequire($plugin instanceof ilMultiFactorAuthPlugin, 'unexpected_plugin_type');
         $plugin->assertRestoredForConfiguration();
         if ($action === 'register') {
-            mfaLifecycleRequire($summary['available'] === '0.7.1' && $info->isCompliantToILIAS(),
+            mfaLifecycleRequire($summary['available'] === '0.8.0' && $info->isCompliantToILIAS(),
                 'candidate_not_available');
             if (!$summary['installed']) {
                 $plugin->install();

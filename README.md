@@ -2,7 +2,7 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.7.1, quota MFA qualifié fonctionnellement (VM ILIAS 10.2 mono-client).**
+**Statut : 0.8.0, candidat multi-version ILIAS 10.2 / 10.12 (mono-client, comptes locaux).**
 La recette mono-compte 0.5.0-r1 a passé neuf scénarios, alpha2 onze tests
 multi-utilisateurs, puis 0.6.1 quinze scénarios fonctionnels le 24 décembre
 2026 et 0.6.2 neuf scénarios le 25 décembre 2026.
@@ -31,8 +31,18 @@ Le 28 décembre 2026, les tests PHP/MariaDB natifs, la mise à jour et les
 dix scénarios fonctionnels de 0.7.1 ont été confirmés sur la VM. Le contrôle
 final de redémarrage a été corrigé dans l'orchestrateur (sans changement de
 version du plugin) : vérification individuelle et stable des deux services.
-La nouvelle vérification et le cycle complet 0.7.1 restent à qualifier
-sur la VM ; ILIAS 10.12 et l'usage en production ne sont pas validés.
+Le contrôle corrigé (20 tests et services réels) a ensuite été validé
+sur la VM. Le cycle complet spécifique à 0.7.1 reste à qualifier.
+
+0.8.0 conserve le runtime et les cinq tables DB 7 de 0.7.1. Les cinq
+correctifs 10.2 produisent les mêmes octets qu'en 0.7.1 pour un même
+compte de secours et une même génération. La recette 10.12 utilise les
+empreintes Git et SHA-256 propres au tag officiel v10.12 et conserve les
+modifications natives de cette version. Les transactions sont liées à
+la version du cœur et les versions intermédiaires sont refusées par la
+maintenance et le plugin. Les restaurations sur copies des deux versions
+ont passé ; les tests PHP, MariaDB et fonctionnels de 0.8.0 sur les deux VM
+restent nécessaires. Voir le [guide 0.8.0](docs/pilot-0.8.0.md).
 
 ## Objectifs
 
@@ -69,6 +79,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Qualification de l’intégration MFA à la connexion ILIAS 10.2, comparaison 10.12 et gestion réversible du cœur](docs/integration-login-10.2.md)
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
+- [Pilote 0.8.0 : compatibilité 10.2 / 10.12 et qualification](docs/pilot-0.8.0.md)
 - [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)
 - [Pilote 0.7.1 : quota, tests et mise à jour](docs/pilot-0.7.1.md)
 - [Pilote 0.7.0 : cycle automatisé, sauvegarde et restauration](docs/pilot-0.7.0.md)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the 0.7.1 candidate; policy integration is applied separately to the isolated ILIAS 10.2 VM.
+# Deploy the 0.8.0 candidate; policy integration is applied separately to isolated ILIAS 10.2 / 10.12.
 # Run the installed-dependency tests before copying; never modify ILIAS core.
 set -euo pipefail
 umask 022
@@ -17,8 +17,9 @@ php_bin="${PHP_BIN:-$(command -v php || true)}"
 
 [[ "$mode" == '' || "$mode" == '--upgrade' ]] || { echo 'Option inconnue.' >&2; exit 2; }
 [[ -r "$root/ilias_version.php" ]] || { echo 'Version ILIAS non vérifiable.' >&2; exit 2; }
-grep -Eq 'ILIAS_VERSION_NUMERIC[[:space:]]*=[[:space:]]*"10\.2"' "$root/ilias_version.php" \
-    || { echo 'Ce pilote cible exclusivement ILIAS 10.2.' >&2; exit 2; }
+ilias_version="$(sed -nE 's/^[[:space:]]*const[[:space:]]+ILIAS_VERSION_NUMERIC[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*;.*/\1/p' "$root/ilias_version.php")"
+[[ "$ilias_version" == '10.2' || "$ilias_version" == '10.12' ]] \
+    || { echo 'Ce pilote cible exclusivement ILIAS 10.2 et 10.12.' >&2; exit 2; }
 [[ -d "$base" && -d "$source_dir" ]] || { echo 'Racine ou sources du plugin absentes.' >&2; exit 2; }
 [[ -n "$php_bin" && -x "$php_bin" ]] || { echo 'PHP CLI introuvable.' >&2; exit 2; }
 if [[ -L "$target" ]]; then
@@ -43,8 +44,12 @@ if [[ -e "$target" ]]; then
           grep -Fq "\$version = '0.6.2';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.6.3';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.7.0';" "$target/plugin.php" ||
-          grep -Fq "\$version = '0.7.1';" "$target/plugin.php"; } || {
-        echo 'Seules les mises à jour 0.1.1, 0.2.0, 0.2.1, 0.3.0, 0.4.0, 0.4.1, 0.5.0, 0.6.0-alpha1 ou 0.6.0-alpha2 ou 0.6.1 ou 0.6.2 ou 0.6.3 ou 0.7.0 ou 0.7.1 vers 0.7.1 sont autorisées.' >&2; exit 3;
+          grep -Fq "\$version = '0.7.1';" "$target/plugin.php" ||
+          grep -Fq "\$version = '0.8.0';" "$target/plugin.php"; } || {
+        echo 'Version du plugin à mettre à jour vers 0.8.0 non reconnue.' >&2; exit 3;
+    }
+    [[ "$ilias_version" == '10.2' ]] || grep -Fq "\$version = '0.8.0';" "$target/plugin.php" || {
+        echo 'ILIAS 10.12 : seule la version MFA 0.8.0 est compatible avec ce cycle.' >&2; exit 3;
     }
 elif [[ "$mode" == '--upgrade' ]]; then
     echo 'Plugin à mettre à jour introuvable.' >&2
@@ -95,22 +100,28 @@ python_bin="$(command -v python3 || command -v /usr/libexec/platform-python || t
 "$python_bin" -B "$repo/tests/test-core-patch.py" \
     --reference-file "$root/components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php" \
     --php "$php_bin"
-"$php_bin" "$repo/tests/test-core-lifecycle.php"
+"$php_bin" "$repo/tests/test-core-lifecycle.php" "$ilias_version"
+"$php_bin" "$repo/tests/test-core-lifecycle.php" '10.3'
 "$php_bin" "$repo/tests/test-pilot-target.php"
 
 "$python_bin" -B "$repo/tests/test-multi-core-patch.py"
 "$python_bin" -B "$repo/tests/test-lifecycle-070.py"
 "$php_bin" "$repo/tests/test-login-challenge.php"
 "$php_bin" "$repo/tests/test-rate-limit-071.php"
-"$python_bin" -B "$repo/tests/test-rate-recipe-071.py" --root "$root"
+"$python_bin" -B "$repo/tests/test-version-080.py" --root "$root"
+# Historical exact-reference tests belong to v10.2. On v10.12 use the
+# explicit new recipe above and keep the independent structural checks.
+legacy_reference=()
+if [[ "$ilias_version" == '10.2' ]]; then legacy_reference=(--root "$root"); fi
+"$python_bin" -B "$repo/tests/test-rate-recipe-071.py" "${legacy_reference[@]}"
 "$python_bin" -B "$repo/tests/test-user-policy-structure.py"
-"$python_bin" -B "$repo/tests/test-policy-recipe.py" --root "$root"
+"$python_bin" -B "$repo/tests/test-policy-recipe.py" "${legacy_reference[@]}"
 "$php_bin" "$repo/tests/test-user-policy.php"
-"$python_bin" -B "$repo/tests/test-enrollment-recipe.py" --root "$root"
+"$python_bin" -B "$repo/tests/test-enrollment-recipe.py" "${legacy_reference[@]}"
 "$php_bin" "$repo/tests/test-enrollment-store.php"
-"$python_bin" -B "$repo/tests/test-personal-recipe.py" --root "$root"
+"$python_bin" -B "$repo/tests/test-personal-recipe.py" "${legacy_reference[@]}"
 "$php_bin" "$repo/tests/test-personal-action.php"
-"$python_bin" -B "$repo/tests/test-audit-structure.py" --root "$root"
+"$python_bin" -B "$repo/tests/test-audit-structure.py" "${legacy_reference[@]}"
 "$php_bin" "$repo/tests/test-audit.php"
 
 echo '=== Validation des sources ==='
@@ -167,7 +178,7 @@ if ! mv -- "$stage" "$target"; then
     echo 'Déploiement interrompu ; vérifier les chemins, restaurer la sauvegarde si nécessaire.' >&2
     exit 4
 fi
-printf '\nCandidat 0.7.1 copié vers %s\n' "$target"
+printf '\nCandidat 0.8.0 copié vers %s\n' "$target"
 [[ -z "$backup" ]] || printf 'Ancienne version conservée hors du webroot : %s/MultiFactorAuth\n' "$backup"
 echo 'Avec umask 022, reconstruire les artefacts ILIAS, puis mettre à jour (ou installer) le plugin dans l’administration.'
-echo 'Ne pas activer le plugin. Le raccord au login reste non appliqué ; suivre le guide 0.7.1 et tools/mfa-lifecycle.py.'
+echo 'Ne pas activer le plugin. Le raccord au login reste non appliqué ; suivre le guide 0.8.0 et tools/mfa-lifecycle.py.'

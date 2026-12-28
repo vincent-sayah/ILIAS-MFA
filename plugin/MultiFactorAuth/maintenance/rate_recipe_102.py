@@ -8,8 +8,13 @@ GUI = previous.previous.GUI
 
 
 def recipe(rescue, epoch):
+    return with_rate_limit(previous.recipe(rescue, epoch), rescue, epoch)
+
+
+def with_rate_limit(base_specs, rescue, epoch):
+    """Apply the same GUI delta to explicitly version-qualified base specs."""
     specs = []
-    for spec in previous.recipe(rescue, epoch):
+    for spec in base_specs:
         if spec.path != GUI:
             specs.append(spec)
             continue
