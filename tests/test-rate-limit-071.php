@@ -49,7 +49,11 @@ final class GateDb implements ilDBInterface {
             return 1;
         }
         if (str_contains($sql,'SET attempts = CASE')) {
-            [$cutoff,,$now,$uid,,,,$limit] = $values;
+            if (count($values) !== 7 || $types !== array_fill(0,7,'integer')) throw new LogicException('Unexpected reservation parameters.');
+            [$cutoff,$cutoffAgain,$now,$uid,$nowAgain,$cutoffLast,$limit] = $values;
+            if ($cutoff !== $cutoffAgain || $cutoff !== $cutoffLast || $now !== $nowAgain || $limit !== 5) {
+                throw new LogicException('Unexpected reservation values.');
+            }
             $row = $this->state->rows[$uid];
             if ($row['window_start'] > $now || ($row['window_start'] > $cutoff && $row['attempts'] >= $limit)) return 0;
             $this->state->rows[$uid] = $row['window_start'] <= $cutoff
@@ -58,13 +62,18 @@ final class GateDb implements ilDBInterface {
             return 1;
         }
         if (str_contains($sql,'SET window_start=%s')) {
-            [$now,$uid,$limit] = $values;
+            if (count($values) !== 5 || $types !== array_fill(0,5,'integer')) throw new LogicException('Unexpected block parameters.');
+            [$now,$uid,$limit,$cutoff,$lockUid] = $values;
+            if ($now !== $cutoff || $uid !== $lockUid || $limit !== 5) throw new LogicException('Unexpected block values.');
             $row = $this->state->rows[$uid];
             if (($this->state->locks[$uid] ?? null) !== $this->id || $row['attempts'] !== $limit || $row['window_start'] > $now) return 0;
             $this->state->rows[$uid]['window_start'] = $now;
             return (int)($row['window_start'] !== $now);
         }
         if (str_starts_with($sql,'DELETE FROM ')) {
+            if (count($values) !== 2 || $types !== ['integer','integer'] || $values[0] !== $values[1]) {
+                throw new LogicException('Unexpected reset parameters.');
+            }
             [$uid] = $values;
             if ($this->failReset || ($this->state->locks[$uid] ?? null) !== $this->id || !isset($this->state->rows[$uid])) return 0;
             unset($this->state->rows[$uid]); return 1;
@@ -114,10 +123,10 @@ for ($i=0;$i<8;$i++) {
 check071(!$attempt($a,1008,'123456',false) && !isset($state->rows[101]),'CSRF invalide sans consommation');
 check071(!$attempt($a,1008,$issued['codes'][0]) && $state->rows[101]['attempts']===1,'rejeu récupération refusé après succès');
 check071($attempt($b,1009,$issued['codes'][7]) && !isset($state->rows[101]),'autre code de récupération valide réinitialise');
-check071($attempt($a,1008,'123456') && !$attempt($b,1008,'123456')
+check071($attempt($a,1010,'123456') && !$attempt($b,1010,'123456')
     && $state->rows[101]['attempts']===1,'rejeu TOTP refusé et compté');
-for ($i=0;$i<3;$i++) check071(!$attempt($a,1010+$i,'000000'),'échec réservé');
-check071($attempt($b,1013,'123456') && !isset($state->rows[101]),'succès au cinquième essai réinitialise');
+for ($i=0;$i<3;$i++) check071(!$attempt($a,1011+$i,'000000'),'échec réservé');
+check071($attempt($b,1014,'123456') && !isset($state->rows[101]),'succès au cinquième essai réinitialise');
 for ($i=0;$i<5;$i++) check071(!$attempt($a,1020+10*$i,'000000'),'échec consécutif');
 check071($b->remaining(101,1060)===300,'cinquième échec : 300 secondes');
 check071(!$attempt($b,1061,'123456') && $a->remaining(101,1061)===299,'code valide bloqué sans prolongation');
