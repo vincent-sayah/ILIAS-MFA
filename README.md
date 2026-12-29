@@ -2,7 +2,7 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.8.0, candidat multi-version ILIAS 10.2 / 10.12 (mono-client, comptes locaux).**
+**Statut : 0.8.0, qualification fonctionnelle confirmée sur ILIAS 10.2 et 10.12 en VM de test isolée (mono-client, comptes locaux).**
 La recette mono-compte 0.5.0-r1 a passé neuf scénarios, alpha2 onze tests
 multi-utilisateurs, puis 0.6.1 quinze scénarios fonctionnels le 24 décembre
 2026 et 0.6.2 neuf scénarios le 25 décembre 2026.
@@ -11,9 +11,10 @@ système-administrateur, des filtres UTC et un export CSV borné. Les cinq
 correctifs du cœur restent ceux de 0.6.2 ; AuthenticationHook reste inactif.
 Les contrôles PHP et MariaDB natifs, le contrôle du raccord et les 14 scénarios
 fonctionnels 0.6.3 ont été confirmés sur la VM le 25 décembre 2026.
-ILIAS 10.12, les accès alternatifs, l'installation sur instance vierge
-et l'audit de sécurité restent à qualifier. Cette version
-de développement n'est pas destinée à la production.
+À ce stade historique (0.6.3), ILIAS 10.12 restait à qualifier.
+Les accès alternatifs, l'installation sur instance vierge et l'audit de
+sécurité restent à qualifier en 0.8.0. Cette version de développement
+n'est pas destinée à la production.
 
 0.7.0 conserve le runtime d'authentification et le journal 0.6.3 (DB-Version 7)
 mais automatise le cycle install/upgrade/uninstall par CLI de maintenance.
@@ -41,8 +42,24 @@ empreintes Git et SHA-256 propres au tag officiel v10.12 et conserve les
 modifications natives de cette version. Les transactions sont liées à
 la version du cœur et les versions intermédiaires sont refusées par la
 maintenance et le plugin. Les restaurations sur copies des deux versions
-ont passé ; les tests PHP, MariaDB et fonctionnels de 0.8.0 sur les deux VM
-restent nécessaires. Voir le [guide 0.8.0](docs/pilot-0.8.0.md).
+ont passé.
+
+Qualification par l'opérateur, les 28 et 29 décembre 2026 :
+
+- ILIAS 10.2 : préqualification, mise à jour et contrôles fonctionnels
+  0.8.0 confirmés.
+- Migration de la VM 10.2 vers 10.12 : reprise du plugin 0.8.0 après
+  reconstruction des artefacts ILIAS, conservation de la clé, des cinq
+  tables et des cinq politiques obligatoires.
+- ILIAS 10.12 : 10/10 contrôles fonctionnels confirmés, après
+  resynchronisation de l'horloge de la VM ; désinstallation avec
+  vérification des originaux et conservation des données ; réinstallation
+  et 6/6 contrôles finaux, dont connexion sans réenrôlement des cinq
+  comptes protégés et refus d'une connexion avec le seul mot de passe.
+
+Le périmètre et les limites sont détaillés dans le
+[guide 0.8.0](docs/pilot-0.8.0.md). Cela ne constitue pas un audit de
+sécurité indépendant ni une autorisation de déploiement en production.
 
 ## Objectifs
 
