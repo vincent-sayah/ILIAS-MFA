@@ -2,7 +2,16 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.9.0, qualification technique et fonctionnelle confirmée par l'opérateur sur la VM ILIAS 10.12 (mono-client, comptes locaux).** La version 0.8.0 de référence a été qualifiée fonctionnellement sur ILIAS 10.2 et 10.12 ; la qualification spécifique de 0.9.0 sur 10.2 reste à effectuer.
+**Version courante : 1.0.0 candidate, VM isolée uniquement.**
+Le [guide 1.0.0](docs/pilot-1.0.0.md) décrit le nouvel inventaire SHA-256
+du runtime (descripteur 5), les six empreintes natives supplémentaires,
+la sonde HTTPS sans identifiants et le protocole de qualification.
+HTTP reste possible uniquement pour les essais fictifs isolés. Aucune
+migration SQL ni nouvelle modification des cinq fichiers du cœur. La
+qualification 1.0.0, la vraie mise en service HTTPS et la revue indépendante
+restent à effectuer ; ne pas considérer cette candidate comme stable.
+
+**Référence : 0.9.0, qualification technique et fonctionnelle confirmée par l'opérateur sur la VM ILIAS 10.12 (mono-client, comptes locaux).** La version 0.8.0 de référence a été qualifiée fonctionnellement sur ILIAS 10.2 et 10.12 ; la qualification spécifique de 0.9.0 sur 10.2 reste à effectuer.
 0.9.0 ajoute le tableau de bord des états MFA, la sélection d'un rôle
 et l'application ponctuelle de politiques individuelles aux membres
 actuels (aperçu, confirmation, transaction et journalisation), le
@@ -109,6 +118,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Qualification de l’intégration MFA à la connexion ILIAS 10.2, comparaison 10.12 et gestion réversible du cœur](docs/integration-login-10.2.md)
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
+- [Candidate 1.0.0 : intégrité, qualification et exploitation](docs/pilot-1.0.0.md)
 - [Pilote 0.9.0 : gestion collective et diagnostic](docs/pilot-0.9.0.md)
 - [Pilote 0.8.0 : compatibilité 10.2 / 10.12 et qualification](docs/pilot-0.8.0.md)
 - [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)

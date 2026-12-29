@@ -149,13 +149,29 @@ try {
         }
         $epoch = str_repeat('a',64);
         $mode = $root . '/.mfa-login-runtime/policy-mode.json';
-        file_put_contents($mode, json_encode(['schema'=>4,'rescue_user_id'=>99,'epoch'=>$epoch,
+        $records = ['bridge.php'=>hash_file('sha256',$bridge)];
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($runtime, FilesystemIterator::SKIP_DOTS)) as $entry) {
+            $file = $entry->getPathname();
+            $records[substr($file, strlen($runtime)+1)] = hash_file('sha256',$file);
+        }
+        ksort($records, SORT_STRING);
+        $fixture = '';
+        foreach ($records as $name=>$digest) $fixture .= $name . "\0" . $digest . "\n";
+        file_put_contents($mode, json_encode(['schema'=>5,'runtime_tree_sha256'=>hash('sha256',$fixture),'rescue_user_id'=>99,'epoch'=>$epoch,
             'patched'=>$hashes,'bridge_sha256'=>hash_file('sha256',$bridge)] + $personalHashes, JSON_THROW_ON_ERROR));
         chmod($mode,0644);
         chmod($bridge,0644);
         if ($plugin->configurationState() !== ['active'=>true,'rescue'=>99,'epoch'=>$epoch]) {
             throw new RuntimeException('Verified configuration state refused.');
         }
+        file_put_contents($runtime.'/unexpected.php', "<?php // extra");
+        try {
+            $plugin->configurationState();
+            throw new LogicException('Unexpected runtime file accepted.');
+        } catch (RuntimeException $exception) {
+            if ($exception->getMessage() !== 'core_restore_required') throw $exception;
+        }
+        unlink($runtime.'/unexpected.php');
         file_put_contents($runtime.'/personal.php', "// changed\n", FILE_APPEND);
         try {
             $plugin->configurationState();

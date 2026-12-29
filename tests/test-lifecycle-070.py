@@ -100,6 +100,19 @@ class LifecycleTest(unittest.TestCase):
                            self.l.root,'--confirm-isolated-vm'),('systemctl','stop','httpd','php-fpm'),
                           'backup','restore','native_register','apply')
 
+    def test_candidate_regression_failure_precedes_service_stop(self):
+        original=m.command.side_effect
+        def fail(args,**kw):
+            original(args,**kw)
+            if args[0]==sys.executable and args[-1].endswith('test-integrity-100.py'):
+                raise m.subprocess.CalledProcessError(1,args)
+        m.command.side_effect=fail
+        with self.assertRaises(m.subprocess.CalledProcessError):
+            self.l.run('upgrade')
+        self.assertNotIn(('systemctl','stop','httpd','php-fpm'),self.events)
+        self.l.backup.assert_not_called()
+        self.l.restore.assert_not_called()
+
     def test_first_install_1012_without_policy(self):
         self.l.core_version='10.12'
         self.test_first_install_without_policy()
@@ -143,6 +156,30 @@ class LifecycleTest(unittest.TestCase):
             for version in ('10.2','10.12'):
                 self.l.core_version=version
                 self.assertEqual(m.Lifecycle.status(self.l)[0],'patched')
+
+    def test_status_090_and_100_schema_on_both(self):
+        runtime=self.root/m.RUNTIME; runtime.mkdir()
+        with mock.patch.object(m.audit,'database_preflight'):
+            for version in ('10.2','10.12'):
+                self.l.core_version=version
+                for candidate,schema in (('0.9.0',4),(m.VERSION,5)):
+                    self.l.native=mock.Mock(return_value=info(candidate,candidate))
+                    with mock.patch.object(m,'inspect_plugin_path',return_value=candidate):
+                        (runtime/m.audit.MODE_FILE).write_text(m.json.dumps({'schema':schema}))
+                        self.assertEqual(m.Lifecycle.status(self.l)[0],'patched')
+                        (runtime/m.audit.MODE_FILE).write_text(m.json.dumps({'schema':9-schema}))
+                        with self.assertRaises(m.PatchError): m.Lifecycle.status(self.l)
+
+    def test_local_inventory_only_counts(self):
+        self.l.sql=mock.Mock(return_value='0')
+        m.Lifecycle.local_inventory(self.l)
+        sql=self.l.sql.call_args[0][0]
+        self.assertIn('SELECT COUNT(*)',sql)
+        self.assertNotIn('passwd',sql)
+        self.l.sql.return_value='3'
+        m.Lifecycle.local_inventory(self.l)
+        self.l.sql.return_value='invalid'
+        with self.assertRaises(m.PatchError): m.Lifecycle.local_inventory(self.l)
 
     def test_native_version_mismatch_is_rejected(self):
         self.l.runuser='/usr/sbin/runuser'; self.l.identity='a'*64

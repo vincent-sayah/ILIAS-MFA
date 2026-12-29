@@ -66,7 +66,8 @@ class RateRecipeTest(unittest.TestCase):
                 self.assertEqual(selected.status(),['original']*5)
                 for filename in newfixed:
                     (runtime/filename).write_text('<?php // disposable fixture\n')
-                current,uid,ep=audit.manager(name,'/usr/bin/php',rescue,new=True)
+                uid,ep=rescue,epoch
+                current=MultiCorePatch(name,'10.2',audit.BUNDLE_PREFIX+str(uid)+'-'+ep,after,lambda path:None)
                 self.assertTrue(current.bundle_id.startswith(audit.BUNDLE_PREFIX))
                 mode=audit.mode_document(name,current.specs,uid,ep,str(runtime))
                 self.assertEqual(mode['schema'],4)

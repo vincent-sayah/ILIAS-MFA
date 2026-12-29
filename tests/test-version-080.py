@@ -29,7 +29,7 @@ class VersionTest(unittest.TestCase):
 
     def test_exact_version_selection(self):
         root = self.fixture()
-        for version, prefix in [('10.2', audit.BUNDLE_PREFIX), ('10.12', audit.BUNDLE_1012)]:
+        for version, prefix in [('10.2', audit.BUNDLE_100_102), ('10.12', audit.BUNDLE_100_1012)]:
             self.version(root, version)
             self.assertEqual(audit.core_version(str(root)), version)
             self.assertEqual(audit.config(str(root))[0], prefix)
@@ -47,7 +47,7 @@ class VersionTest(unittest.TestCase):
         state = root/audit.STATE
         state.mkdir(mode=0o700)
         manifest=state/'manifest.json'
-        for version, prefix in [('10.2',audit.LEGACY_PREFIX),('10.2',audit.BUNDLE_PREFIX),('10.12',audit.BUNDLE_1012)]:
+        for version, prefix in [('10.2',audit.LEGACY_PREFIX),('10.2',audit.BUNDLE_PREFIX),('10.12',audit.BUNDLE_1012),('10.2',audit.BUNDLE_100_102),('10.12',audit.BUNDLE_100_1012)]:
             self.version(root, version)
             manifest.write_text(json.dumps({'schema':2,'version':version,'bundle':prefix+str(UID)+'-'+EPOCH}))
             manifest.chmod(0o600)
@@ -105,8 +105,8 @@ class VersionTest(unittest.TestCase):
                 for rel in ('bridge.php','personal.php','src/PersonalAction.php','src/EnrollmentStore.php','src/AuditStore.php',
                             'src/SqlAttemptGate071.php','src/SqlLoginAttemptLimiter.php','src/LoginChallenge061.php'):
                     (runtime/rel).write_text('<?php // disposable fixture\n')
-                mode=audit.mode_document(str(root),manager.specs,uid,epoch,str(runtime))
-                self.assertEqual(mode['schema'],4)
+                mode=audit.mode_document(str(root),manager.specs,uid,epoch,str(runtime),integrity=True)
+                self.assertEqual(mode['schema'],5)
                 (runtime/audit.MODE_FILE).write_text(json.dumps(mode))
                 self.assertEqual(manager.apply(),'applied')
                 self.assertEqual(manager.status(),['patched']*5)
@@ -114,6 +114,13 @@ class VersionTest(unittest.TestCase):
                 recovered.lint=lambda path: None
                 self.assertEqual((uid2,epoch2),(uid,epoch))
                 audit.verify_mode(str(root),recovered.specs,uid2,epoch2)
+                extra=runtime/'vendor-extra.php'
+                extra.write_text('<?php // unexpected')
+                with self.assertRaises(PatchError): audit.verify_mode(str(root),recovered.specs,uid2,epoch2)
+                extra.unlink()
+                (runtime/audit.MODE_FILE).write_text(json.dumps(audit.mode_document(str(root),recovered.specs,uid2,epoch2,str(runtime),originals=False)))
+                with self.assertRaises(PatchError): audit.verify_mode(str(root),recovered.specs,uid2,epoch2)
+                (runtime/audit.MODE_FILE).write_text(json.dumps(mode))
                 before=(root/'ilias_version.php').read_bytes()
                 self.version(root,'10.12' if version=='10.2' else '10.2')
                 with self.assertRaises(PatchError): audit.manager(str(root),'/usr/bin/php')

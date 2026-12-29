@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Native lifecycle and rate-limit qualification (0.9.0).
+ * Native lifecycle and rate-limit qualification (1.0.0).
  *
  * This version deliberately exposes no authentication modes, does not
  * authenticate users through AuthenticationHook, and cannot be activated.
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 0.9.0: no alternate authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 1.0.0: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -133,7 +133,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
         }
     }
 
-    /** Only an original core or a verified 0.9.0 deployment permits
+    /** Only an original core or a verified 1.0.0 deployment permits
      * configuration. The active mode permits policy changes; enrollment occurs at login. */
     public function configurationState(): array
     {
@@ -171,13 +171,17 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             'components/ILIAS/Init/classes/class.ilStartUpGUI.php',
             'components/ILIAS/User/classes/Settings/class.ilPersonalSettingsGUI.php',
         ];
-        if (!is_array($mode) || ($mode['schema'] ?? null) !== 4
+        if (!is_array($mode) || ($mode['schema'] ?? null) !== 5
             || !is_int($mode['rescue_user_id'] ?? null) || $mode['rescue_user_id'] <= 0
             || $mode['rescue_user_id'] > 2147483647
             || !is_string($mode['epoch'] ?? null) || preg_match('/\A[0-9a-f]{64}\z/', $mode['epoch']) !== 1
             || !is_array($mode['patched'] ?? null) || count($mode['patched']) !== count($paths)
             || !is_string($mode['bridge_sha256'] ?? null)
             || !hash_equals($mode['bridge_sha256'], (string) @hash_file('sha256', $bridge))) {
+            throw new RuntimeException($this->txt('core_restore_required'));
+        }
+        if (!is_string($mode['runtime_tree_sha256'] ?? null)
+            || !hash_equals($mode['runtime_tree_sha256'], $this->runtimeTreeDigest($runtime, $trusted))) {
             throw new RuntimeException($this->txt('core_restore_required'));
         }
         foreach (['personal_sha256'=>'/personal.php','personal_action_sha256'=>'/src/PersonalAction.php',
@@ -206,6 +210,54 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             }
         }
         return ['active' => true, 'rescue' => $mode['rescue_user_id'], 'epoch' => $mode['epoch']];
+    }
+
+    /** Same canonical inventory as the root maintenance command. */
+    private function runtimeTreeDigest(string $runtime, callable $trusted): string
+    {
+        $records = [];
+        $total = 0;
+        try {
+            $entries = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($runtime, FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::SELF_FIRST
+            );
+            foreach ($entries as $entry) {
+                $file = $entry->getPathname();
+                $directory = $entry->isDir() && !$entry->isLink();
+                if (!$trusted($file, $directory)) {
+                    throw new RuntimeException('Runtime entry not trusted.');
+                }
+                if ($directory) {
+                    continue;
+                }
+                $relative = substr($file, strlen($runtime) + 1);
+                if ($relative === 'policy-mode.json') {
+                    continue;
+                }
+                $size = @filesize($file);
+                if (preg_match('/\A[!-~]+\z/', $relative) !== 1 || $size === false
+                    || count($records) >= 2048 || ($total += $size) > 67108864) {
+                    throw new RuntimeException('Runtime inventory limit.');
+                }
+                $digest = @hash_file('sha256', $file);
+                if (!is_string($digest)) {
+                    throw new RuntimeException('Runtime hashing failed.');
+                }
+                $records[$relative] = $digest;
+            }
+            if (!$records) {
+                throw new RuntimeException('Empty runtime.');
+            }
+            ksort($records, SORT_STRING);
+            $hash = hash_init('sha256');
+            foreach ($records as $name => $digest) {
+                hash_update($hash, $name . "\0" . $digest . "\n");
+            }
+            return hash_final($hash);
+        } catch (Throwable $e) {
+            throw new RuntimeException($this->txt('core_restore_required'));
+        }
     }
 
     public function activate(): bool

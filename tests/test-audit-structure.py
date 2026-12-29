@@ -89,7 +89,7 @@ class AuditTest(unittest.TestCase):
             self.assertEqual(mode['schema'],3)
             self.assertEqual(len(mode['patched']),5)
             (runtime/audit.MODE_FILE).write_text(json.dumps(mode))
-            engine=MultiCorePatch(name,'10.2','audit-test',specs,lambda path: None)
+            engine=MultiCorePatch(name,'10.2',audit.LEGACY_PREFIX+'99-'+('b'*64),specs,lambda path: None)
             self.assertEqual(engine.apply(),'applied')
             audit.verify_mode(name,specs,99,'b'*64)
             path=runtime/'src/AuditStore.php'

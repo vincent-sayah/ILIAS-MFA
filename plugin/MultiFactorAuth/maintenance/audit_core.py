@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Root-only 0.8.0 qualification on exact ILIAS 10.2 / 10.12 originals."""
+"""Root-only 1.0.0 candidate qualification on exact ILIAS 10.2 / 10.12 originals."""
 import argparse
 import hashlib
 import json
@@ -18,11 +18,16 @@ import rate_recipe_102 as rate
 import rate_recipe_1012 as rate1012
 from login_core import REPO, RUNTIME, PLUGIN, stopped, copy_source
 import personal_core as previous
+from runtime_integrity import tree_digest
+from auth_boundary import verify_boundary
 from enrollment_core import database_preflight as prior_database_preflight, validate_rescue_id
 
 BUNDLE_PREFIX = 'mfa071-102-'
 LEGACY_PREFIX = 'mfa063-102-'
 BUNDLE_1012 = 'mfa080-1012-'
+BUNDLE_100_102 = 'mfa100-102-'
+BUNDLE_100_1012 = 'mfa100-1012-'
+INTEGRITY_PREFIXES = (BUNDLE_100_102, BUNDLE_100_1012)
 MODE_FILE = 'policy-mode.json'
 
 
@@ -40,15 +45,15 @@ def latest_recipe(version, rescue, epoch):
 
 def config(root, rescue=None, new=False):
     version = core_version(root)
-    prefixes = (LEGACY_PREFIX, BUNDLE_PREFIX) if version == '10.2' else (BUNDLE_1012,)
-    current = BUNDLE_PREFIX if version == '10.2' else BUNDLE_1012
+    prefixes = (LEGACY_PREFIX, BUNDLE_PREFIX, BUNDLE_100_102) if version == '10.2' else (BUNDLE_1012, BUNDLE_100_1012)
+    current = BUNDLE_100_102 if version == '10.2' else BUNDLE_100_1012
     state = os.path.join(root, STATE)
     if os.path.lexists(state):
         trusted(state, directory=True, private=True)
         path = os.path.join(state, 'manifest.json')
         trusted(path, private=True)
         manifest = json.loads(read_file(path).decode('utf-8'))
-        match = re.fullmatch(r'(mfa063-102-|mfa071-102-|mfa080-1012-)([1-9][0-9]{0,9})-([0-9a-f]{64})', manifest.get('bundle', ''))
+        match = re.fullmatch(r'(mfa063-102-|mfa071-102-|mfa080-1012-|mfa100-102-|mfa100-1012-)([1-9][0-9]{0,9})-([0-9a-f]{64})', manifest.get('bundle', ''))
         require(manifest.get('schema') == 2 and match is not None and match[1] in prefixes
                 and manifest.get('version') == version,
                 'Transaction ou version différente : restaurer sur la version d’origine avec son gestionnaire.')
@@ -89,7 +94,7 @@ def database_preflight(database, rescue, allow_empty=False):
     print('OK SQL : journal MFA, migration 7.',flush=True)
 
 
-def mode_document(root, specs, rescue, epoch, dest, originals=True):
+def mode_document(root, specs, rescue, epoch, dest, originals=True, integrity=False):
     mode = previous.mode_document(root,specs,rescue,epoch,dest,originals)
     mode['schema'] = 3
     mode['audit_store_sha256'] = hashlib.sha256(read_file(os.path.join(dest,'src/AuditStore.php'))).hexdigest()
@@ -101,6 +106,10 @@ def mode_document(root, specs, rescue, epoch, dest, originals=True):
         mode['schema'] = 4
         for name in ('SqlAttemptGate071','SqlLoginAttemptLimiter','LoginChallenge061'):
             mode[name+'_sha256'] = hashlib.sha256(read_file(os.path.join(dest,'src/'+name+'.php'))).hexdigest()
+    if integrity:
+        require(mode['schema'] == 4, 'Recette 1.0.0 invalide.')
+        mode['schema'] = 5
+        mode['runtime_tree_sha256'] = tree_digest(dest)
     return mode
 
 
@@ -117,24 +126,29 @@ def stage_policy(dest, root, specs, rescue, epoch, php, strict=True):
         lint_php(path,php)
     path = os.path.join(dest,MODE_FILE)
     with open(path,'w',encoding='utf-8') as handle:
-        json.dump(mode_document(root,specs,rescue,epoch,dest),handle,sort_keys=True)
+        json.dump(mode_document(root,specs,rescue,epoch,dest,integrity=True),handle,sort_keys=True)
         handle.flush()
         os.fsync(handle.fileno())
     sync_dir(dest)
 
 
-def verify_mode(root, specs, rescue, epoch):
+def verify_mode(root, specs, rescue, epoch, integrity=None):
+    if integrity is None:
+        integrity = config(root)[0] in INTEGRITY_PREFIXES
     runtime = os.path.join(root, RUNTIME)
     trusted(runtime, directory=True)
     actual = json.loads(read_file(os.path.join(runtime, MODE_FILE)).decode('utf-8'))
-    require(actual == mode_document(root, specs, rescue, epoch, runtime, originals=False),
+    require(actual == mode_document(root, specs, rescue, epoch, runtime, originals=False, integrity=integrity),
             'Descripteur du raccord ou runtime incohérent.')
+    if integrity:
+        print('OK : inventaire intégral du runtime (schema 5) vérifié.', flush=True)
 
 
 def check(root, php, database, rescue, allow_empty=False):
     version = core_version(root)
     require(not os.path.lexists(os.path.join(root, STATE)) and not os.path.lexists(os.path.join(root, RUNTIME)),
             'Restaurez d’abord toute transaction active.')
+    verify_boundary(root, version)
     database_preflight(database, rescue, allow_empty=allow_empty)
     with tempfile.TemporaryDirectory(prefix='mfa-enrollment-check-') as tmp:
         epoch = 'a' * 64
@@ -153,7 +167,7 @@ def check(root, php, database, rescue, allow_empty=False):
         m = MultiCorePatch(tmp, version, 'mfa080-check', specs, lambda p: lint_php(p, php))
         stage_policy(os.path.join(tmp, RUNTIME), tmp, specs, fixture_rescue, epoch, php, strict=False)
         require(m.apply() == 'applied', 'Échec de l’application sur copie.')
-        verify_mode(tmp, specs, fixture_rescue, epoch)
+        verify_mode(tmp, specs, fixture_rescue, epoch, integrity=True)
         print('OK : syntaxe PHP, application et descripteur sur copie.', flush=True)
         load = ('require $argv[1] . "/vendor/composer/vendor/autoload.php"; '
                 'require $argv[2] . "/personal.php"; '
@@ -179,16 +193,17 @@ def check(root, php, database, rescue, allow_empty=False):
     print('OK : qualification isolée ; cœur et base ILIAS inchangés.')
 
 
-def apply(root, php, database, rescue, allow_empty=False, expected_version='0.9.0'):
+def apply(root, php, database, rescue, allow_empty=False, expected_version='1.0.0'):
     version = core_version(root)
     stopped()
     require(not os.path.lexists(os.path.join(root, STATE)), 'Transaction déjà active : restaurer avant apply.')
     require(not os.path.lexists(os.path.join(root, RUNTIME)), 'Runtime résiduel : restaurer avant apply.')
     installed = os.path.join(root, PLUGIN, 'plugin.php')
     with open(installed, 'rb') as handle:
-        require(expected_version in ('0.8.0','0.9.0'), 'Version de maintenance non prise en charge.')
+        require(expected_version == '1.0.0', 'Version de maintenance non prise en charge.')
         require(("$version = '" + expected_version + "';").encode("ascii") in handle.read(),
                 'Installer et mettre à jour le plugin attendu.')
+    verify_boundary(root, version)
     database_preflight(database, rescue, allow_empty=allow_empty)
     m, uid, epoch = manager(root, php, rescue, new=True)
 
