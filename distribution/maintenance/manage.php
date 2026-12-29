@@ -1,0 +1,70 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . "/core.php";
+try {
+    $plugin=dirname(__DIR__); $root=dirname($plugin,8);
+    need($plugin===$root.'/public/Customizing/global/plugins/Services/Authentication/AuthenticationHook/MultiFactorAuth','Emplacement du plugin invalide.');
+    trusted($plugin,true);
+    $action=$argv[1]??''; need($argc===2 && in_array($action,['prepare','restore','status'],true),'Usage : prepare, restore, status.');
+    $versionSource=readTrusted($root.'/ilias_version.php');
+    need(preg_match_all('/^\s*const\s+ILIAS_VERSION_NUMERIC\s*=\s*"(10\.2|10\.12)"\s*;/m',$versionSource,$match)===1,'Version exacte 10.2 ou 10.12 requise.');
+    $version=$match[1][0]; $specs=jsonFile(__DIR__.'/recipes.json')[$version]; $specs['version']=$version;
+    foreach ($specs['boundary'] as $p=>$s) matchOriginal(readTrusted($root.'/'.$p),$s,$p);
+    $state=$root.'/.mfa-core-patch'; $runtime=$root.'/.mfa-login-runtime';
+    // Lock under trusted root; reject links and non-root files before fopen.
+    $lock=$root.'/.mfa-php-lifecycle.lock'; if (!exists($lock)) { $tmp=@fopen($lock,'xb'); if (is_resource($tmp)) { chmod($lock,0600); fclose($tmp); } }
+    trusted($lock,false); $handle=fopen($lock,'rb'); need(is_resource($handle)&&flock($handle,LOCK_EX|LOCK_NB),'Maintenance concurrente.');
+    if ($action==='status') {
+        if (exists($state)) {
+            $m=jsonFile($state.'/manifest.json'); $r=checkManifest($root,$specs,$m);
+            foreach ($r as $p=>$v) echo $v['state'].' '.$p."\n";
+            if (exists($runtime)) { verifyRuntime($runtime,$m); echo "Runtime présent, inventaire vérifié.\n"; }
+            else echo "Runtime absent : restaurer avant tout démarrage.\n";
+        } else {
+            need(!exists($runtime),'Runtime orphelin.'); foreach ($specs['files'] as $p=>$s) matchOriginal(readTrusted($root.'/'.$p),$s,$p);
+            echo "ILIAS $version : cœur original.\n";
+        }
+        exit(0);
+    }
+    servicesStopped();
+    need(getenv('MFA_CONFIRM_TEST')==='1','Candidat : confirmer la VM isolée avec MFA_CONFIRM_TEST=1.');
+    if ($action==='restore') { restoreCore($root,$specs); exit(0); }
+    need(!exists($state)&&!exists($runtime),'Transaction existante : restaurer avant préparation.');
+    $db=envRequired('MFA_DATABASE','/\A[A-Za-z0-9_]{1,64}\z/'); $client=envRequired('MFA_CLIENT_ID','/\A[A-Za-z0-9_-]{1,64}\z/');
+    $web=envRequired('MFA_WEB_USER','/\A[a-z_][a-z0-9_-]{0,31}\z/'); $id=envRequired('MFA_RESCUE_USER_ID','/\A[1-9][0-9]{0,9}\z/'); $uid=(int)$id;
+    need($uid<=2147483647 && $web!=='root','Compte de secours ou PHP-FPM invalide.');
+    $epoch=bin2hex(random_bytes(32)); $m=['format'=>'mfa-php-110','version'=>$version,'rescue'=>$uid,'epoch'=>$epoch,'files'=>[]]; $patches=[];
+    foreach ($specs['files'] as $p=>$spec) {
+        $path=$root.'/'.$p; $b=readTrusted($path); matchOriginal($b,$spec,$p); $patches[$p]=patchBytes($b,$spec,$uid,$epoch);
+        $m['files'][$p]=['original'=>$spec['sha256'],'patched'=>hash('sha256',$patches[$p]),'metadata'=>metadata($path)];
+    }
+    // Rebuild ILIAS artifacts before applying the integration, as in 1.0.0.
+    // Composer must not inherit the plugin's external dependency path.
+    putenv('COMPOSER_VENDOR_DIR'); putenv('COMPOSER'); putenv('COMPOSER_ALLOW_SUPERUSER=1');
+    $composer=is_executable('/usr/local/bin/composer')?'/usr/local/bin/composer':'/usr/bin/composer';
+    echo run([$composer,'dump-autoload','--no-interaction'],$root);
+    $identity=dbPreflight($root,$plugin,$db,$client,$web,$uid); prepareKey($web);
+    $stage=$root.'/.mfa-prepare-'.bin2hex(random_bytes(16)); mkdirSafe($stage,0700); mkdirSafe($stage.'/journal',0700);
+    $mode=['schema'=>5,'rescue_user_id'=>$uid,'epoch'=>$epoch,'client'=>$client,'database'=>$db,'database_identity'=>$identity,'patched'=>[]]; $i=0;
+    foreach ($m['files'] as $p=>$item) {
+        exactCopy($root.'/'.$p,$stage.'/journal/'.$i.'.bak');
+        $candidate=$stage.'/'.$i.'.php'; writeNew($candidate,$patches[$p]); lint($candidate); $mode['patched'][$p]=$item['patched']; $i++;
+    }
+    stageRuntime($root,$plugin,$stage.'/runtime',$mode);
+    writeNew($stage.'/journal/manifest.json',json_encode($m,JSON_THROW_ON_ERROR),0600);
+    syncPath($stage.'/journal'); syncPath($stage);
+    need(rename($stage.'/journal',$state),'Publication du journal échouée.'); syncPath($root);
+    try {
+        need(rename($stage.'/runtime',$runtime),'Publication du runtime échouée.'); syncPath($root);
+        $r=checkManifest($root,$specs,$m);
+        foreach ($r as $p=>$v) substitute($v['backup'],$root.'/'.$p,$m['files'][$p]['patched'],$patches[$p]);
+        foreach (checkManifest($root,$specs,$m) as $v) need($v['state']==='patched','Correctif incomplet.');
+        verifyRuntime($runtime,$m);
+        for ($i=0;$i<count($patches);$i++) unlink($stage.'/'.$i.'.php'); rmdir($stage);
+        echo "ILIAS $version : raccord préparé et vérifié. Démarrez en maintenance isolée, connectez le secours, installez puis activez MultiFactorAuth dans ILIAS.\n";
+    } catch (Throwable $e) {
+        fwrite(STDERR,"Application interrompue ; restauration tentée.\n"); restoreCore($root,$specs); throw $e;
+    }
+} catch (Throwable $e) {
+    fwrite(STDERR,'REFUS : '.$e->getMessage()."\nNe pas redémarrer à l’aveugle ; conserver journal et archives.\n"); exit(1);
+}

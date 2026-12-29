@@ -1,0 +1,30 @@
+{
+  "name": "vincent-sayah/ilias10-mfa",
+  "description": "MultiFactorAuth for ILIAS 10.2 and 10.12",
+  "type": "project",
+  "require": {
+    "php": ">=8.2 <8.4",
+    "ext-gd": "*",
+    "ext-iconv": "*",
+    "ext-sodium": "*",
+    "ext-posix": "*",
+    "bacon/bacon-qr-code": "3.1.1",
+    "dasprid/enum": "1.0.7",
+    "spomky-labs/otphp": "11.6.0"
+  },
+  "config": {
+    "allow-plugins": false,
+    "sort-packages": true
+  },
+  "scripts": {
+    "mfa:prepare": "@php maintenance/manage.php prepare",
+    "mfa:restore": "@php maintenance/manage.php restore",
+    "mfa:status": "@php maintenance/manage.php status",
+    "post-install-cmd": [
+      "@mfa:prepare"
+    ],
+    "post-update-cmd": [
+      "@mfa:prepare"
+    ]
+  }
+}
