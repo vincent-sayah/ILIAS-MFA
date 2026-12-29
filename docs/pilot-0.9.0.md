@@ -113,7 +113,7 @@ deux services actifs. Les mêmes commandes uninstall/install, et la
 procédure de restauration exacte du [guide 0.8.0](pilot-0.8.0.md)
 restent disponibles. Pas de migration du cœur ILIAS tant qu'il est patché.
 
-## Qualification fonctionnelle restante
+## Protocole de qualification fonctionnelle
 
 1. Root sans MFA, utilisateur ordinaire sans MFA, cinq comptes protégés
    avec leurs facteurs et politiques existants.
@@ -138,9 +138,29 @@ restent disponibles. Pas de migration du cœur ILIAS tant qu'il est patché.
     la restauration du cœur et la réinstallation avec conservation
     des cinq tables.
 
-Les tests PHP natifs et les tests fonctionnels 0.9.0 sur la VM restent
-à confirmer. Ce candidat n'est pas homologué pour la production :
-HTTPS, chemins d'authentification alternatifs, audit de sécurité
-indépendant et qualification d'installation vierge restent nécessaires.
+## Résultats de qualification — 29 décembre 2026
+
+VM isolée ILIAS 10.12, PHP 8.3.31, comptes locaux, version 0.9.0
+(commit `3fdb019`). Le journal de maintenance fourni par l'opérateur
+confirme le prédiagnostic sans avertissement, les 4 tests de structure,
+les 9 contrôles de formulaire, les 28 tests du cycle, les tests natifs
+MariaDB de rôle et de non-régression, la conservation des cinq politiques
+MFA obligatoires préexistantes, DB-Version 7, les cinq tables, le cœur
+patché vérifié et les deux services web actifs.
+
+L'opérateur confirme également la réussite des tests fonctionnels
+proposés après la mise à jour : accès du compte de secours et des comptes
+ordinaires et MFA existants, tableau de bord, gestion par rôle avec et
+sans nouvel enrôlement, aperçu avant confirmation, refus d'un aperçu
+expiré ou modifié par changement d'affectation, journalisation,
+conservation des facteurs et codes, absence d'application automatique
+aux nouveaux membres, et accès réservé aux administrateurs.
+
+Qualification technique et fonctionnelle sur cette VM : validée.
+Ne pas assimiler cette validation à une homologation de production.
+La qualification spécifique 0.9.0 sur 10.2, le cycle réel de
+désinstallation/réinstallation 0.9.0, l'installation vierge, HTTPS,
+les chemins d'authentification alternatifs et l'audit de sécurité
+indépendant restent nécessaires.
 Ne transmettre ni QR code d'enrôlement, ni TOTP, ni code de récupération,
 ni clé de chiffrement, ni dump des tables de facteurs.

@@ -2,14 +2,20 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.9.0, candidat de qualification sur ILIAS 10.2 et 10.12 (mono-client, comptes locaux, VM isolée).** La version 0.8.0 de référence a été qualifiée fonctionnellement sur les deux versions ILIAS.
+**Statut : 0.9.0, qualification technique et fonctionnelle confirmée par l'opérateur sur la VM ILIAS 10.12 (mono-client, comptes locaux).** La version 0.8.0 de référence a été qualifiée fonctionnellement sur ILIAS 10.2 et 10.12 ; la qualification spécifique de 0.9.0 sur 10.2 reste à effectuer.
 0.9.0 ajoute le tableau de bord des états MFA, la sélection d'un rôle
 et l'application ponctuelle de politiques individuelles aux membres
 actuels (aperçu, confirmation, transaction et journalisation), le
 diagnostic horaire renforcé et la commande de maintenance `deploy`.
 Le moteur de connexion et la migration DB 7 sont inchangés. Suivre le
-[guide 0.9.0](docs/pilot-0.9.0.md) pour la qualification ; les tests PHP
-natifs et fonctionnels de cette version restent à confirmer.
+[guide 0.9.0](docs/pilot-0.9.0.md) pour les résultats et le protocole.
+Le 29 décembre 2026, la mise à jour 0.9.0 sur ILIAS 10.12 (commit
+`3fdb019`) a passé les contrôles de formulaire, de cycle de maintenance,
+les tests PHP/MariaDB natifs et les scénarios fonctionnels de gestion
+collective, de non-régression et de sécurité confirmés par l'opérateur.
+La désinstallation/réinstallation propre à 0.9.0, l'installation vierge,
+les chemins alternatifs d'authentification, HTTPS et l'audit indépendant
+restent à qualifier avant tout usage de production.
 La recette mono-compte 0.5.0-r1 a passé neuf scénarios, alpha2 onze tests
 multi-utilisateurs, puis 0.6.1 quinze scénarios fonctionnels le 24 décembre
 2026 et 0.6.2 neuf scénarios le 25 décembre 2026.
