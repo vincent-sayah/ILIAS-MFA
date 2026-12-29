@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — 0.8.0
+status_title#:#MultiFactorAuth — 0.9.0
 activation_blocked#:#Le mode AuthenticationHook reste inactif. Le raccord des politiques individuelles est géré séparément en maintenance.
 status_description#:#Gérez les politiques MFA individuelles. Les utilisateurs configurent leur facteur eux-mêmes à la connexion.
 pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.
@@ -52,7 +52,7 @@ policy_confirm#:#Je confirme cette modification de la politique préparatoire.
 policy_saved#:#Politique enregistrée. Elle ne modifie pas encore la connexion ILIAS.
 policy_change_rejected#:#Politique non modifiée : facteur confirmé requis, état modifié depuis l’affichage ou demande non valide. Rechargez la page.
 policy_reset_blocked#:#Retirez d’abord l’obligation MFA prévue avant de supprimer ce facteur.
-policy_live#:#Raccord 0.8.0 appliqué : les politiques individuelles sont effectives lors de la connexion et de la reprise de session.
+policy_live#:#Raccord 0.9.0 appliqué : les politiques individuelles sont effectives lors de la connexion et de la reprise de session.
 policy_preparation#:#Cœur original : les politiques sont enregistrées mais ne sont pas appliquées à la connexion.
 policy_active_label#:#MFA obligatoire
 policy_rescue_label#:#Compte de secours exclu du raccord
@@ -104,3 +104,35 @@ audit_event_audit_export#:#Export du journal
 audit_event_login_blocked#:#Validation MFA temporairement bloquée
 audit_event_personal_blocked#:#Opération MFA personnelle temporairement bloquée
 unsupported_core_version#:#Ce candidat prend uniquement en charge les versions exactes ILIAS 10.2 et 10.12.
+role_dashboard#:#Tableau de bord MFA et gestion par rôle
+role_count_recorded#:#Comptes existants avec une politique ou un facteur
+role_count_protected#:#MFA obligatoire, facteur enregistré
+role_count_pending#:#MFA obligatoire, enrôlement autorisé en attente
+role_count_inconsistent#:#Politique obligatoire incohérente
+role_count_optional#:#Facteur enregistré, MFA non obligatoire
+role_clock#:#Heure du serveur
+role_clock_note#:#Comparer à une horloge fiable. La synchronisation NTP ne peut pas être certifiée ici ; exécuter le diagnostic de maintenance.
+role_title#:#Imposer le MFA aux membres actuels d’un rôle
+role_scope#:#Opération ponctuelle sur les affectations directes, 100 membres au maximum. Aucun changement automatique lors des affectations ultérieures. Aucun facteur ni code de récupération n’est supprimé.
+role_inactive#:#Raccord de connexion inactif : aucune opération collective autorisée.
+role_action#:#Action prévue
+role_member_excluded#:#Exclu : administration ou compte réservé
+role_member_inactive#:#Exclu : compte inactif ou absent
+role_member_external#:#Exclu : authentification non locale
+role_member_inconsistent#:#Incohérence : traitement individuel nécessaire
+role_member_pending#:#Enrôlement déjà autorisé, inchangé
+role_member_protected#:#MFA déjà obligatoire, inchangé
+role_member_enable#:#Imposer le MFA avec le facteur existant
+role_member_authorize#:#Imposer le MFA et autoriser un nouvel enrôlement
+role_member_no_factor#:#Sans facteur : inchangé
+role_changes#:#Nombre de comptes à modifier
+role_confirm#:#Je confirme cet aperçu et, pour chaque nouvel enrôlement prévu, avoir vérifié hors bande l’identité du titulaire et autorisé sa procédure.
+role_apply#:#Confirmer les modifications
+role_applied#:#Politiques enregistrées et journalisées
+role_refused#:#Opération refusée ou résultat non confirmé. Vérifiez le rôle (100 membres maximum), les droits, le délai de cinq minutes et l’état du service. Refaire un aperçu avant de réessayer.
+role_search#:#Rechercher un rôle par titre
+role_search_button#:#Rechercher
+role_search_limit#:#50 premiers résultats. Affinez la recherche.
+role_select#:#Rôle ILIAS (titre et ID)
+role_include_new#:#Inclure les comptes sans facteur et autoriser leur enrôlement après vérification d’identité
+role_preview#:#Afficher l’aperçu

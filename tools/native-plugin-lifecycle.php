@@ -74,7 +74,7 @@ try {
             mfaLifecycleRequire(!file_exists($root . '/' . $name) && !is_link($root . '/' . $name),
                 'core_not_restored');
         }
-        $supported = ILIAS_VERSION_NUMERIC === '10.2' ? ['0.6.3', '0.7.0', '0.7.1', '0.8.0'] : ['0.8.0'];
+        $supported = ILIAS_VERSION_NUMERIC === '10.2' ? ['0.6.3', '0.7.0', '0.7.1', '0.8.0', '0.9.0'] : ['0.8.0', '0.9.0'];
         mfaLifecycleRequire(in_array($summary['available'], $supported, true)
             && (!$summary['installed'] || in_array($summary['current'], $supported, true)),
             'unsupported_plugin_version');
@@ -82,7 +82,7 @@ try {
         mfaLifecycleRequire($plugin instanceof ilMultiFactorAuthPlugin, 'unexpected_plugin_type');
         $plugin->assertRestoredForConfiguration();
         if ($action === 'register') {
-            mfaLifecycleRequire($summary['available'] === '0.8.0' && $info->isCompliantToILIAS(),
+            mfaLifecycleRequire($summary['available'] === '0.9.0' && $info->isCompliantToILIAS(),
                 'candidate_not_available');
             if (!$summary['installed']) {
                 $plugin->install();

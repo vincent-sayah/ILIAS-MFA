@@ -80,6 +80,33 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
         // Audit requests return before any account-selection/policy processing.
         $request = $DIC->http()->request();
         $body = $request->getParsedBody();
+        $roleRequested = $request->getMethod() === 'POST' && is_array($body)
+            && array_key_exists('mfa_role_action',$body);
+        $url = $DIC->ctrl()->getFormAction($this,'configure');
+        $content .= '<form method="post" action="'.$this->escape($url).'">'
+            . '<input type="hidden" name="mfa_role_action" value="view">'
+            . '<button class="btn btn-default" name="cmd[configure]" value="1" type="submit">'
+            . $text('role_dashboard').'</button></form>';
+        if ($roleRequested) {
+            try {
+                if (array_key_exists('mfa_audit_action',$body) || array_key_exists('mfa_action',$body))
+                    throw new RuntimeException('Ambiguous admin action.');
+                if (!class_exists(EnrollmentStore::class,false)) require_once $root.'/src/EnrollmentStore.php';
+                if (!class_exists(AuditStore::class,false)) require_once $root.'/src/AuditStore.php';
+                require_once $root.'/src/RolePolicyStore.php';
+                require_once $root.'/classes/class.ilMfa10RoleAdmin.php';
+                $store = new \IliasMfa\RolePolicyStore($DIC->database(),$operatorId,$rescue,
+                    (int)SYSTEM_ROLE_ID,(int)ANONYMOUS_USER_ID);
+                $content .= '<p><a href="'.$this->escape($DIC->ctrl()->getLinkTarget($this,'configure')).'">'
+                    . $text('audit_back').'</a></p>';
+                $content .= ilMfa10RoleAdmin::render($plugin,$store,$body,$operatorId,$instance,$epoch,$active,$url);
+            } catch (Throwable $e) {
+                $content .= '<p role="status" class="alert alert-warning">'.$text('role_refused').'</p>';
+                error_log('[ILIAS MFA 0.9.0] role_admin_unavailable');
+            }
+            $DIC['tpl']->setContent($content);
+            return;
+        }
         $auditRequested = $request->getMethod() === 'POST' && is_array($body)
             && array_key_exists('mfa_audit_action',$body);
         try {

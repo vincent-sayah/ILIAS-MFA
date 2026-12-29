@@ -2,7 +2,14 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Statut : 0.8.0, qualification fonctionnelle confirmée sur ILIAS 10.2 et 10.12 en VM de test isolée (mono-client, comptes locaux).**
+**Statut : 0.9.0, candidat de qualification sur ILIAS 10.2 et 10.12 (mono-client, comptes locaux, VM isolée).** La version 0.8.0 de référence a été qualifiée fonctionnellement sur les deux versions ILIAS.
+0.9.0 ajoute le tableau de bord des états MFA, la sélection d'un rôle
+et l'application ponctuelle de politiques individuelles aux membres
+actuels (aperçu, confirmation, transaction et journalisation), le
+diagnostic horaire renforcé et la commande de maintenance `deploy`.
+Le moteur de connexion et la migration DB 7 sont inchangés. Suivre le
+[guide 0.9.0](docs/pilot-0.9.0.md) pour la qualification ; les tests PHP
+natifs et fonctionnels de cette version restent à confirmer.
 La recette mono-compte 0.5.0-r1 a passé neuf scénarios, alpha2 onze tests
 multi-utilisateurs, puis 0.6.1 quinze scénarios fonctionnels le 24 décembre
 2026 et 0.6.2 neuf scénarios le 25 décembre 2026.
@@ -96,6 +103,7 @@ Le diagnostic ne crée, ne supprime et ne modifie aucun fichier ni compte ILIAS 
 - [Qualification de l’intégration MFA à la connexion ILIAS 10.2, comparaison 10.12 et gestion réversible du cœur](docs/integration-login-10.2.md)
 - [Audit en lecture seule des sources ILIAS 10.2 et 10.12](tools/audit-auth-paths.sh)
 - [Diagnostic préalable de la VM](tools/preflight.sh)
+- [Pilote 0.9.0 : gestion collective et diagnostic](docs/pilot-0.9.0.md)
 - [Pilote 0.8.0 : compatibilité 10.2 / 10.12 et qualification](docs/pilot-0.8.0.md)
 - [Pilote 0.4.1 : enrôlement du compte local de qualification](docs/pilot-0.4.1.md)
 - [Pilote 0.7.1 : quota, tests et mise à jour](docs/pilot-0.7.1.md)

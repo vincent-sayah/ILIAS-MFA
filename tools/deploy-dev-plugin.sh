@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the 0.8.0 candidate; policy integration is applied separately to isolated ILIAS 10.2 / 10.12.
+# Deploy the 0.9.0 candidate; policy integration is applied separately to isolated ILIAS 10.2 / 10.12.
 # Run the installed-dependency tests before copying; never modify ILIAS core.
 set -euo pipefail
 umask 022
@@ -28,7 +28,7 @@ if [[ -L "$target" ]]; then
 fi
 if [[ -e "$target" ]]; then
     [[ "$mode" == '--upgrade' && -f "$target/plugin.php" ]] || {
-        echo 'Le plugin existe déjà. Utiliser --upgrade pour les versions 0.1.1, 0.2.0, 0.2.1, 0.3.0, 0.4.0, 0.4.1, 0.5.0, 0.6.0-alpha1, 0.6.0-alpha2, 0.6.1, 0.6.2, 0.6.3, 0.7.0 ou 0.7.1.' >&2; exit 3;
+        echo 'Le plugin existe déjà. Utiliser --upgrade pour les versions 0.1.1, 0.2.0, 0.2.1, 0.3.0, 0.4.0, 0.4.1, 0.5.0, 0.6.0-alpha1, 0.6.0-alpha2, 0.6.1, 0.6.2, 0.6.3, 0.7.0, 0.7.1, 0.8.0 ou 0.9.0.' >&2; exit 3;
     }
     grep -Fq "\$id = 'mfa10';" "$target/plugin.php" &&
         { grep -Fq "\$version = '0.1.1';" "$target/plugin.php" ||
@@ -45,11 +45,12 @@ if [[ -e "$target" ]]; then
           grep -Fq "\$version = '0.6.3';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.7.0';" "$target/plugin.php" ||
           grep -Fq "\$version = '0.7.1';" "$target/plugin.php" ||
-          grep -Fq "\$version = '0.8.0';" "$target/plugin.php"; } || {
-        echo 'Version du plugin à mettre à jour vers 0.8.0 non reconnue.' >&2; exit 3;
+          grep -Fq "\$version = '0.8.0';" "$target/plugin.php" ||
+          grep -Fq "\$version = '0.9.0';" "$target/plugin.php"; } || {
+        echo 'Version du plugin à mettre à jour vers 0.9.0 non reconnue.' >&2; exit 3;
     }
-    [[ "$ilias_version" == '10.2' ]] || grep -Fq "\$version = '0.8.0';" "$target/plugin.php" || {
-        echo 'ILIAS 10.12 : seule la version MFA 0.8.0 est compatible avec ce cycle.' >&2; exit 3;
+    [[ "$ilias_version" == '10.2' ]] || grep -Fq "\$version = '0.8.0';" "$target/plugin.php" || grep -Fq "\$version = '0.9.0';" "$target/plugin.php" || {
+        echo 'ILIAS 10.12 : seules les versions MFA 0.8.0 et 0.9.0 sont compatibles avec ce cycle.' >&2; exit 3;
     }
 elif [[ "$mode" == '--upgrade' ]]; then
     echo 'Plugin à mettre à jour introuvable.' >&2
@@ -106,6 +107,8 @@ python_bin="$(command -v python3 || command -v /usr/libexec/platform-python || t
 
 "$python_bin" -B "$repo/tests/test-multi-core-patch.py"
 "$python_bin" -B "$repo/tests/test-lifecycle-070.py"
+"$python_bin" -B "$repo/tests/test-role-090.py"
+"$php_bin" "$repo/tests/test-role-form-090.php"
 "$php_bin" "$repo/tests/test-login-challenge.php"
 "$php_bin" "$repo/tests/test-rate-limit-071.php"
 "$python_bin" -B "$repo/tests/test-version-080.py" --root "$root"
@@ -137,7 +140,7 @@ cp -R -- "$source_dir/." "$stage/"
 # Runtime is staged separately outside the public directory by maintenance.
 rm -rf -- "$stage/runtime"
 mkdir -p -- "$stage/src"
-cp -- "$repo/src/AuditStore.php" "$stage/src/"
+cp -- "$repo/src/AuditStore.php" "$repo/src/RolePolicyStore.php" "$stage/src/"
 cp -- "$repo/src/"{FactorStore,TotpService,SecretCipher,PilotEnrollment,ProvisioningQr,PilotTarget,SqlUserPolicyStore,EnrollmentStore,RecoveryCodes}.php "$stage/src/"
 for package in "${packages[@]}"; do
     mkdir -p -- "$stage/vendor/$package"
@@ -178,7 +181,7 @@ if ! mv -- "$stage" "$target"; then
     echo 'Déploiement interrompu ; vérifier les chemins, restaurer la sauvegarde si nécessaire.' >&2
     exit 4
 fi
-printf '\nCandidat 0.8.0 copié vers %s\n' "$target"
+printf '\nCandidat 0.9.0 copié vers %s\n' "$target"
 [[ -z "$backup" ]] || printf 'Ancienne version conservée hors du webroot : %s/MultiFactorAuth\n' "$backup"
 echo 'Avec umask 022, reconstruire les artefacts ILIAS, puis mettre à jour (ou installer) le plugin dans l’administration.'
-echo 'Ne pas activer le plugin. Le raccord au login reste non appliqué ; suivre le guide 0.8.0 et tools/mfa-lifecycle.py.'
+echo 'Ne pas activer le plugin. Le raccord au login reste non appliqué ; suivre le guide 0.9.0 et tools/mfa-lifecycle.py.'

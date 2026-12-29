@@ -119,6 +119,29 @@ else
     warn 'timedatectl absent ; contrôler le service horaire.'
 fi
 
+printf 'Heure UTC : '
+date -u '+%Y-%m-%d %H:%M:%S UTC'
+if command -v chronyc >/dev/null 2>&1; then
+    tracking="$(LC_ALL=C chronyc -n tracking 2>/dev/null)" || tracking=''
+    sources="$(LC_ALL=C chronyc -n sources -v 2>/dev/null)" || sources=''
+    if [[ -z "$tracking" || -z "$sources" ]]; then
+        warn 'Chrony : mesures indisponibles.'
+    else
+        printf '%s\n%s\n' "$tracking" "$sources"
+        if ! printf '%s\n' "$tracking" | grep -Eq '^Leap status[[:space:]]*:[[:space:]]*Normal[[:space:]]*$'; then
+            warn 'Chrony : état Leap différent de Normal.'
+        fi
+        if ! printf '%s\n' "$tracking" | awk -F: '/^System time[[:space:]]*:/ { n=split($2,a," "); if (n>=2 && a[1] ~ /^[0-9]+([.][0-9]+)?$/ && a[1] <= 1) ok=1 } END { exit !ok }'; then
+            warn 'Chrony : correction restante supérieure à une seconde ou non interprétable.'
+        fi
+        if ! printf '%s\n' "$sources" | grep -Eq '^[=^]\*[[:space:]]'; then
+            warn 'Chrony : aucune source réseau sélectionnée.'
+        fi
+    fi
+else
+    printf 'INFO : chronyc absent ; vérifier le service NTP utilisé.\n'
+fi
+printf 'INFO : comparer aussi l’heure avec le téléphone ; ces contrôles ne prouvent pas la justesse UTC.\n'
 printf '\n=== BILAN ===\n'
 printf '%s avertissement(s). Aucune modification ILIAS effectuée.\n' "$warnings"
 printf 'Ne pas activer de nouvelle méthode d’authentification avant la qualification.\n'

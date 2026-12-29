@@ -1,4 +1,4 @@
-status_title#:#MultiFactorAuth — 0.8.0
+status_title#:#MultiFactorAuth — 0.9.0
 activation_blocked#:#The AuthenticationHook mode remains inactive. Individual policy integration is managed separately in maintenance.
 status_description#:#Manage individual MFA policies. Users enroll their own factors at sign-in.
 pilot_denied#:#This pilot is restricted to the signed-in system administrator.
@@ -52,7 +52,7 @@ policy_confirm#:#I confirm this change to the preparatory policy.
 policy_saved#:#Policy saved. ILIAS login is not changed yet.
 policy_change_rejected#:#Policy unchanged: confirmed factor required, state changed since display or invalid request. Reload the page.
 policy_reset_blocked#:#Remove the planned MFA requirement before deleting this factor.
-policy_live#:#0.8.0 integration applied: individual policies take effect at login and session resume.
+policy_live#:#0.9.0 integration applied: individual policies take effect at login and session resume.
 policy_preparation#:#Original core: policies are stored but not enforced at login.
 policy_active_label#:#Mandatory MFA
 policy_rescue_label#:#Recovery account excluded from integration
@@ -104,3 +104,35 @@ audit_event_audit_export#:#Audit export
 audit_event_login_blocked#:#MFA verification temporarily blocked
 audit_event_personal_blocked#:#Personal MFA operation temporarily blocked
 unsupported_core_version#:#This candidate supports only exact ILIAS versions 10.2 and 10.12.
+role_dashboard#:#MFA dashboard and role management
+role_count_recorded#:#Existing accounts with a policy or factor
+role_count_protected#:#MFA required, factor recorded
+role_count_pending#:#MFA required, authorized enrollment pending
+role_count_inconsistent#:#Inconsistent required policy
+role_count_optional#:#Factor recorded, MFA not required
+role_clock#:#Server time
+role_clock_note#:#Compare with a reliable clock. NTP synchronization cannot be certified here; run the maintenance diagnostic.
+role_title#:#Require MFA for current role members
+role_scope#:#One-time operation on direct assignments, maximum 100 members. Later membership changes are not automatic. No factor or recovery code is removed.
+role_inactive#:#Login integration inactive: no bulk operation allowed.
+role_action#:#Planned action
+role_member_excluded#:#Excluded: administration or reserved account
+role_member_inactive#:#Excluded: inactive or missing account
+role_member_external#:#Excluded: non-local authentication
+role_member_inconsistent#:#Inconsistent: individual review required
+role_member_pending#:#Enrollment already authorized, unchanged
+role_member_protected#:#MFA already required, unchanged
+role_member_enable#:#Require MFA with existing factor
+role_member_authorize#:#Require MFA and authorize new enrollment
+role_member_no_factor#:#No factor: unchanged
+role_changes#:#Accounts to change
+role_confirm#:#I confirm this preview and, for each new enrollment, confirm that I verified the holder’s identity out of band and authorized enrollment.
+role_apply#:#Confirm changes
+role_applied#:#Policies saved and audited
+role_refused#:#Operation refused or result unconfirmed. Verify the role (maximum 100 members), permissions, five-minute expiry and service status. Preview again before retrying.
+role_search#:#Search roles by title
+role_search_button#:#Search
+role_search_limit#:#First 50 results. Refine the search.
+role_select#:#ILIAS role (title and ID)
+role_include_new#:#Include accounts without a factor and authorize enrollment after identity verification
+role_preview#:#Preview

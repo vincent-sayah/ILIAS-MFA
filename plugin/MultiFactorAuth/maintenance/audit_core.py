@@ -179,14 +179,14 @@ def check(root, php, database, rescue, allow_empty=False):
     print('OK : qualification isolée ; cœur et base ILIAS inchangés.')
 
 
-def apply(root, php, database, rescue, allow_empty=False, expected_version='0.8.0'):
+def apply(root, php, database, rescue, allow_empty=False, expected_version='0.9.0'):
     version = core_version(root)
     stopped()
     require(not os.path.lexists(os.path.join(root, STATE)), 'Transaction déjà active : restaurer avant apply.')
     require(not os.path.lexists(os.path.join(root, RUNTIME)), 'Runtime résiduel : restaurer avant apply.')
     installed = os.path.join(root, PLUGIN, 'plugin.php')
     with open(installed, 'rb') as handle:
-        require(expected_version == '0.8.0', 'Version de maintenance non prise en charge.')
+        require(expected_version in ('0.8.0','0.9.0'), 'Version de maintenance non prise en charge.')
         require(("$version = '" + expected_version + "';").encode("ascii") in handle.read(),
                 'Installer et mettre à jour le plugin attendu.')
     database_preflight(database, rescue, allow_empty=allow_empty)
