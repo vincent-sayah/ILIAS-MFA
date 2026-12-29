@@ -2,14 +2,24 @@
 
 Projet de plugin d'authentification multifacteur pour ILIAS 10, destiné aux comptes locaux et utilisable sans accès à Internet.
 
-**Version courante : 1.0.0 candidate, VM isolée uniquement.**
+**Version courante : 1.0.0 candidate, qualifiée fonctionnellement sur ILIAS 10.12 en VM isolée (HTTP).**
 Le [guide 1.0.0](docs/pilot-1.0.0.md) décrit le nouvel inventaire SHA-256
 du runtime (descripteur 5), les six empreintes natives supplémentaires,
 la sonde HTTPS sans identifiants et le protocole de qualification.
 HTTP reste possible uniquement pour les essais fictifs isolés. Aucune
 migration SQL ni nouvelle modification des cinq fichiers du cœur. La
-qualification 1.0.0, la vraie mise en service HTTPS et la revue indépendante
+qualification spécifique sur ILIAS 10.2, la première installation vierge,
+la revue des accès alternatifs, la mise en service HTTPS et la revue indépendante
 restent à effectuer ; ne pas considérer cette candidate comme stable.
+
+Le 29 décembre 2026, sur ILIAS 10.12 (code `c562674`), l'opérateur a
+confirmé la préqualification technique, la mise à jour 0.9.0 → 1.0.0,
+les 12 scénarios fonctionnels, la désinstallation avec restauration du cœur
+(0 fichier de référence absent ou différent, 4/4 tests de version et de
+réversibilité), puis les 7 scénarios de réinstallation. Les cinq tables et
+politiques MFA, les facteurs déjà enrôlés, la clé et le journal
+ont été conservés. Voir le [bilan détaillé](docs/pilot-1.0.0.md#7-bilan-de-qualification-sur-ilias-1012).
+
 
 **Référence : 0.9.0, qualification technique et fonctionnelle confirmée par l'opérateur sur la VM ILIAS 10.12 (mono-client, comptes locaux).** La version 0.8.0 de référence a été qualifiée fonctionnellement sur ILIAS 10.2 et 10.12 ; la qualification spécifique de 0.9.0 sur 10.2 reste à effectuer.
 0.9.0 ajoute le tableau de bord des états MFA, la sélection d'un rôle

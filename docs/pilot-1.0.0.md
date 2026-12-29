@@ -1,6 +1,6 @@
-# MultiFactorAuth 1.0.0 — candidate à la qualification
+# MultiFactorAuth 1.0.0 — candidate qualifiée sur VM ILIAS 10.12
 
-**Statut : candidate, exclusivement pour VM isolée.** La version 0.9.0 a été
+**Statut : candidate, qualification technique et fonctionnelle confirmée par l'opérateur sur ILIAS 10.12 en VM HTTP isolée le 29 décembre 2026. Aucune qualification de production.** La version 0.9.0 a été
 qualifiée par l'opérateur sur ILIAS 10.12 le 29 décembre 2026. La recette
 0.8.0 a été qualifiée sur 10.2 et 10.12. La 1.0.0 n'est pas encore une
 version certifiée pour la production et aucun tag de version stable ne doit
@@ -220,12 +220,88 @@ Avant toute diffusion en production, valider au minimum :
   pas à prouver ce durcissement. Le script historique reconstruit Composer
   avec privilèges de maintenance : ne jamais l'exécuter sur un arbre dont
   la provenance ou l'intégrité est douteuse.
-- Installation vierge, désinstallation/réinstallation et qualification
-  complète, séparément sur les deux versions exactes ; vérification des
-  restaurations VM, base et clé, secours, journal et supervision horaire.
+- Installation vierge sur les deux versions exactes et qualification
+  spécifique de 1.0.0 sur ILIAS 10.2 (dont désinstallation/réinstallation) ;
+  vérification des restaurations VM, base et clé, secours, journal et
+  supervision horaire. Le cycle sur instance existante 10.12 est confirmé
+  dans le bilan ci-dessous.
 - Validation des exigences de sécurité de l'organisation, de ses règles
   d'exploitation, du support et de la procédure de mise à jour.
 
 Même après les essais HTTP, la qualification TLS réelle et la revue
 indépendante restent ouvertes. Ce document ne constitue pas une attestation
 de conformité ANSSI ou une autorisation de mise en production.
+
+
+## 7. Bilan de qualification sur ILIAS 10.12
+
+Date : 29 décembre 2026. Code testé : commit `c562674`.
+Environnement : VM mono-client isolée, HTTP, authentification locale
+uniquement. Les résultats techniques ci-dessous proviennent des sorties
+transmises par l'opérateur et les scénarios fonctionnels de sa confirmation.
+Ils ne constituent pas une certification ou un audit indépendant.
+
+### Préqualification et mise à jour 0.9.0 → 1.0.0
+
+- Tests Python réalisés lors de la préparation : 103/103 (environnement
+  de développement, sources officielles 10.2 et 10.12 pour les tests de
+  recettes).
+- Sur VM : 4/4 contrôles d'intégrité, 5/5 tests simulés de transport,
+  31/31 tests de cycle ; syntaxe PHP et tests des hooks 10.2 et 10.12
+  confirmés. Ces tests de hooks ne sont pas un test fonctionnel de 10.2.
+- Préqualification : horloge synchronisée, six empreintes natives
+  conformes, cinq politiques obligatoires cohérentes, cinq tables et clé
+  présentes, journal DB 7, zéro compte actif hors authentification locale.
+- Les 12 scénarios de la mise à jour sont confirmés :
+
+| Scénario | Résultat opérateur |
+|---|---|
+| Compte de secours sans MFA | OK |
+| Compte ordinaire sans MFA | OK |
+| Cinq comptes MFA sans nouvel enrôlement | OK |
+| Refus d'accès sans TOTP | OK |
+| Refus TOTP incorrect | OK |
+| Refus TOTP déjà utilisé | OK |
+| Code de récupération | OK |
+| Blocage après cinq échecs et délai | OK |
+| Paramètres personnels | OK |
+| Administration individuelle et par rôle | OK |
+| Journal et export CSV | OK |
+| Avertissement HTTP | OK |
+
+### Désinstallation
+
+La sortie du script confirme la restauration du cœur, l'archivage du
+plugin, la conservation des données et les deux services actifs. L'audit
+en lecture seule du tag officiel v10.12 retrouve les dix références
+contrôlées : zéro fichier absent ou différent. Le test de version et de
+réversibilité sur copie passe 4/4, y compris le descripteur runtime 5.
+Le statut après désinstallation confirme l'absence de plugin et d'état
+natif, le cœur original, les cinq tables, les cinq politiques cohérentes,
+la clé présente et le journal de migration 7. Les avertissements Composer
+n'ont pas empêché la reconstruction des artefacts.
+
+### Réinstallation
+
+Les sept scénarios sont confirmés par l'opérateur :
+
+| Scénario | Résultat opérateur |
+|---|---|
+| Compte de secours sans MFA | OK |
+| Compte ordinaire sans MFA | OK |
+| Cinq comptes MFA sans nouvel enrôlement | OK |
+| Refus du seul mot de passe pour un compte protégé | OK |
+| Conservation des politiques administratives | OK |
+| Conservation de l'historique du journal | OK |
+| Paramètres personnels | OK |
+
+La qualification fonctionnelle du cycle 1.0.0 sur cette VM existante
+ILIAS 10.12 est terminée. La sortie CLI de statut après réinstallation
+n'a pas été transmise ; la confirmation ci-dessus est fonctionnelle.
+Les 12 et 7 scénarios sont deux séries de tests et peuvent se recouper.
+
+Restent ouverts : première installation vierge, qualification fonctionnelle
+de 1.0.0 sur ILIAS 10.2, qualification HTTPS de bout en bout, accès
+alternatifs, durcissement complet de la plateforme et audit indépendant.
+Le numéro de version du code reste 1.0.0 ; aucun tag ni release stable
+n'est créé par cette mise à jour documentaire.
