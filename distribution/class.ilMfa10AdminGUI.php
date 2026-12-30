@@ -177,7 +177,7 @@ final class ilMfa10AdminGUI
                 }
             } catch (Throwable $e) {
                 $content .= '<p role="status" class="alert alert-warning">'.$text('role_refused').'</p>';
-                error_log('[ILIAS MFA 1.1.2] role_or_dashboard_unavailable');
+                error_log('[ILIAS MFA 1.1.3] role_or_dashboard_unavailable');
             }
             $this->show($content);
             return;

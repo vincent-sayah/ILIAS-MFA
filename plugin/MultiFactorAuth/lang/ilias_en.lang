@@ -112,7 +112,7 @@ role_count_inconsistent#:#Inconsistent required policy
 role_count_optional#:#Factor recorded, MFA not required
 role_clock#:#Server time
 role_clock_note#:#Compare with a reliable clock. NTP synchronization cannot be certified here; run the maintenance diagnostic.
-role_title#:#Require MFA for current role members
+role_title#:#Manage MFA requirements for current role members
 role_scope#:#One-time operation on direct assignments, maximum 100 members. Later membership changes are not automatic. No factor or recovery code is removed.
 role_inactive#:#Login integration inactive: no bulk operation allowed.
 role_action#:#Planned action
@@ -134,5 +134,14 @@ role_search#:#Search roles by title
 role_search_button#:#Search
 role_search_limit#:#First 50 results. Refine the search.
 role_select#:#ILIAS role (title and ID)
-role_include_new#:#Include accounts without a factor and authorize enrollment after identity verification
+role_include_new#:#Only when requiring MFA: include accounts without a factor and authorize enrollment after identity verification
 role_preview#:#Preview
+role_operation#:#Operation to apply
+role_operation_enable#:#Require MFA
+role_operation_disable#:#Disable mandatory MFA
+role_member_disable#:#Remove MFA requirement (keep factor and recovery codes)
+role_member_disable_pending#:#Remove MFA requirement and cancel enrollment authorization
+role_member_optional#:#MFA already optional: unchanged
+role_disable_warning#:#Affected accounts will be able to sign in using only their password. This changes individual policies, including policies imposed individually or via another role. No factor or recovery code is removed. Pending enrollment authorizations will be cancelled.
+role_confirm_disable#:#I confirm removal of the MFA requirement for the accounts shown in this preview.
+role_apply_disable#:#Confirm disabling mandatory MFA

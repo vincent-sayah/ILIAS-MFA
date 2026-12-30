@@ -105,7 +105,7 @@ final class ilMfa10SecurityDiagnostic
         if ($web === 'root' || !is_string($web) || preg_match('/\A[a-z_][a-z0-9_-]{0,31}\z/',$web)!==1) return [];
         $script = 'bash /opt/ILIAS10-MFA/MultiFactorAuth/maintenance/harden-permissions.sh';
         $target = escapeshellarg($root).' '.escapeshellarg($web);
-        return [$script.' --check '.$target,'systemctl stop httpd php-fpm',$script.' --apply '.$target];
+        return [$script.' --check '.$target,'systemctl stop httpd php-fpm', 'if [ "$(systemctl show -p LoadState --value ilserver.service)" = loaded ]; then systemctl stop ilserver; fi', $script.' --apply '.$target];
     }
 
     private static function cell(string $label,string $value): string

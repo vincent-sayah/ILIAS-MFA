@@ -112,7 +112,7 @@ role_count_inconsistent#:#Politique obligatoire incohérente
 role_count_optional#:#Facteur enregistré, MFA non obligatoire
 role_clock#:#Heure du serveur
 role_clock_note#:#Comparer à une horloge fiable. La synchronisation NTP ne peut pas être certifiée ici ; exécuter le diagnostic de maintenance.
-role_title#:#Imposer le MFA aux membres actuels d’un rôle
+role_title#:#Gérer l’obligation MFA des membres actuels d’un rôle
 role_scope#:#Opération ponctuelle sur les affectations directes, 100 membres au maximum. Aucun changement automatique lors des affectations ultérieures. Aucun facteur ni code de récupération n’est supprimé.
 role_inactive#:#Raccord de connexion inactif : aucune opération collective autorisée.
 role_action#:#Action prévue
@@ -134,5 +134,14 @@ role_search#:#Rechercher un rôle par titre
 role_search_button#:#Rechercher
 role_search_limit#:#50 premiers résultats. Affinez la recherche.
 role_select#:#Rôle ILIAS (titre et ID)
-role_include_new#:#Inclure les comptes sans facteur et autoriser leur enrôlement après vérification d’identité
+role_include_new#:#Pour imposer le MFA uniquement : inclure les comptes sans facteur et autoriser leur enrôlement après vérification d’identité
 role_preview#:#Afficher l’aperçu
+role_operation#:#Opération à appliquer
+role_operation_enable#:#Imposer le MFA
+role_operation_disable#:#Désactiver l’obligation MFA
+role_member_disable#:#Retirer l’obligation MFA (facteur et codes conservés)
+role_member_disable_pending#:#Retirer l’obligation MFA et annuler l’autorisation d’enrôlement
+role_member_optional#:#MFA déjà non obligatoire : inchangé
+role_disable_warning#:#Les comptes concernés pourront se connecter avec leur seul mot de passe. L’opération modifie les politiques individuelles, y compris si elles ont été imposées individuellement ou via un autre rôle. Aucun facteur ni code de récupération n’est supprimé. Les enrôlements en attente seront annulés.
+role_confirm_disable#:#Je confirme le retrait de l’obligation MFA pour les comptes indiqués dans cet aperçu.
+role_apply_disable#:#Confirmer la désactivation de l’obligation MFA

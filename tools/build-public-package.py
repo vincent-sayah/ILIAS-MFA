@@ -140,7 +140,7 @@ def main():
     shutil.copyfile(ROOT/'distribution'/'class.ilMultiFactorAuthPlugin.php',target/'classes'/'class.ilMultiFactorAuthPlugin.php')
     shutil.copyfile(ROOT/'distribution'/'plugin.php',target/'plugin.php')
     for lang in ('fr','en'):
-        path=target/'lang'/('ilias_'+lang+'.lang'); txt=path.read_text().replace('1.0.0','1.1.2')
+        path=target/'lang'/('ilias_'+lang+'.lang'); txt=path.read_text().replace('1.0.0','1.1.3')
         txt='\n'.join(line for line in txt.splitlines() if not line.startswith(('activation_blocked#:#','core_restore_required#:#')))+'\n'
         txt+=('activation_blocked#:#Préparez le raccord avec Composer, installez le plugin puis activez-le.\ncore_restore_required#:#Vérifiez le raccord ; pour désinstaller, restaurez d’abord le cœur avec composer mfa:restore.\n' if lang=='fr' else 'activation_blocked#:#Prepare the integration with Composer, install the plugin and then activate it.\ncore_restore_required#:#Verify the integration; before uninstalling, restore the core with composer mfa:restore.\n')
         txt+=(ROOT/'distribution'/f'diagnostic_{lang}.lang').read_text()

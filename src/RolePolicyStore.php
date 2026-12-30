@@ -81,8 +81,11 @@ final class RolePolicyStore
         return $s;
     }
 
-    public function preview(int $role, bool $authorize, bool $locking = false): array
+    public function preview(int $role, bool $authorize, bool $locking = false, string $operation = 'enable'): array
     {
+        if (!in_array($operation, ['enable','disable'], true) || ($operation === 'disable' && $authorize)) {
+            throw new RuntimeException('Invalid role operation.');
+        }
         if ($role <= 0 || $role === $this->systemRole) throw new RuntimeException('Invalid role.');
         $lock = $locking ? ' FOR UPDATE' : '';
         $settings = $this->settings($lock);
@@ -119,6 +122,7 @@ final class RolePolicyStore
                 !is_string($r['login']) || $r['login'] === '', (int)$r['active'] !== 1 => 'inactive',
                 $r['auth_mode'] !== 'local' && !($r['auth_mode'] === 'default' && $settings['auth_mode'] === '1') => 'external',
                 $setup && (!$required || $factor), $required && !$factor && !$setup => 'inconsistent',
+                $operation === 'disable' => $required ? ($setup ? 'disable_pending' : 'disable') : 'optional',
                 $required => $setup ? 'pending' : 'protected',
                 $factor => 'enable',
                 $authorize => 'authorize',
@@ -129,7 +133,7 @@ final class RolePolicyStore
                 'enrolled_at'=>$r['enrolled_at']===null ? null : (string)$r['enrolled_at'],
                 'required'=>$required,'setup'=>$setup,'revision'=>$revision,'action'=>$action];
         }
-        return ['role'=>$role,'title'=>(string)$title['title'],'authorize'=>$authorize,
+        return ['role'=>$role,'title'=>(string)$title['title'],'authorize'=>$authorize,'operation'=>$operation,
             'settings'=>$settings,'members'=>$members];
     }
 
@@ -148,6 +152,9 @@ final class RolePolicyStore
         if ($now <= 0 || get_class($this->db) !== 'ilDBPdoMySQLInnoDB') {
             throw new RuntimeException('Unqualified adapter.');
         }
+        if (!isset($plan['operation']) || !in_array($plan['operation'], ['enable','disable'], true)) {
+            throw new RuntimeException('Invalid preview operation.');
+        }
         $this->state(false); // Never commit or roll back a caller's transaction.
         $e = $this->one("SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()"
             . " AND TABLE_TYPE='BASE TABLE' AND ENGINE='InnoDB' AND TABLE_NAME IN"
@@ -159,15 +166,25 @@ final class RolePolicyStore
             $this->state(true);
             // Lock current native role, assignments, settings, users and MFA
             // rows (including gaps under REPEATABLE READ) before comparing.
-            if ($this->preview($plan['role'],$plan['authorize'],true) !== $plan)
+            if ($this->preview($plan['role'],$plan['authorize'],true,$plan['operation']) !== $plan)
                 throw new RuntimeException('Preview stale.');
             $count = 0;
             $audit = new AuditStore($this->db);
             foreach ($plan['members'] as $m) {
-                if (!in_array($m['action'],['enable','authorize'],true)) continue;
+                if (!in_array($m['action'],['enable','authorize','disable','disable_pending'],true)) continue;
                 $setup = (int)($m['action']==='authorize');
                 $rev = bin2hex(random_bytes(32));
-                if ($m['revision'] === null) {
+                $disabling = in_array($m['action'],['disable','disable_pending'],true);
+                if ($disabling) {
+                    // Same individual policy semantics as EnrollmentStore::change:
+                    // cancel any pending enrollment and invalidate old proofs.
+                    // Neither the factor nor the persistent attempt budget is touched.
+                    $n = $this->db->manipulateF('UPDATE '.self::P
+                        . ' SET mfa_required=0,revision=%s,changed_at=%s,changed_by=%s,setup_allowed=0'
+                        . ' WHERE usr_id=%s AND revision=%s AND mfa_required=1',
+                        ['text','integer','integer','integer','text'],
+                        [$rev,$now,$this->actor,$m['uid'],$m['revision']]);
+                } elseif ($m['revision'] === null) {
                     $n = $this->db->manipulateF('INSERT INTO '.self::P
                         . ' (usr_id,mfa_required,revision,changed_at,changed_by,setup_allowed) VALUES (%s,1,%s,%s,%s,%s)',
                         ['integer','text','integer','integer','integer'],[$m['uid'],$rev,$now,$this->actor,$setup]);
@@ -178,7 +195,7 @@ final class RolePolicyStore
                         ['text','integer','integer','integer','integer','text'],
                         [$rev,$now,$this->actor,$setup,$m['uid'],$m['revision']]);
                 }
-                if ($n !== 1 || !$audit->record($m['action'],$m['uid'],$this->actor,$now))
+                if ($n !== 1 || !$audit->record($disabling ? 'disable' : $m['action'],$m['uid'],$this->actor,$now))
                     throw new RuntimeException('Policy or audit write refused.');
                 ++$count;
             }

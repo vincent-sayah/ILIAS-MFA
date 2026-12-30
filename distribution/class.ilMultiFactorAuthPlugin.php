@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Native lifecycle for the Composer-managed distribution (1.1.2).
+ * Native lifecycle for the Composer-managed distribution (1.1.3).
  *
  * This version deliberately exposes no authentication modes, does not
  * authenticate users through AuthenticationHook. Activation enables the settings UI.
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 1.1.2: no alternate authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 1.1.3: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -96,16 +96,16 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
 
     protected function beforeUpdate(): bool
     {
-        // A fresh installation still requires the prepared core. 1.1.2
-        // changes only plugin UI and maintenance assets, not the 1.1.1 core
+        // A fresh installation still requires the prepared core. 1.1.3
+        // changes role administration and maintenance assets, not the 1.1.1 core
         // recipe, runtime or DB schema. Permit that exact in-place update
         // only after verifying the existing integration.
         $info = $this->getPluginInfo();
         $current = $info->getCurrentVersion();
         if ($current === null) {
             $this->requirePreparedCore();
-        } elseif (in_array((string)$current, ['1.1.1','1.1.2'], true)
-            && (string)$info->getAvailableVersion() === '1.1.2'
+        } elseif (in_array((string)$current, ['1.1.2','1.1.3'], true)
+            && (string)$info->getAvailableVersion() === '1.1.3'
             && (int)$info->getCurrentDBVersion() === 7
             && $info->isActivated()) {
             $this->requirePreparedCore();

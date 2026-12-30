@@ -48,8 +48,21 @@ if [[ $action == --apply ]]; then
     for service in httpd php-fpm; do
         [[ $(systemctl show -p LoadState --value "$service") == loaded && $(systemctl show -p ActiveState --value "$service") == inactive ]] || fail "Stop $service before applying."
     done
+    # ILIAS Java-Server/Lucene is optional, but also runs under Apache in
+    # common installations. Do not stop or start any service automatically.
+    load=$(systemctl show -p LoadState --value ilserver.service) || [[ $load == not-found ]] || fail "Cannot inspect ilserver.service."
+    if [[ $load == loaded ]]; then
+        [[ $(systemctl show -p ActiveState --value ilserver.service) == inactive ]] || fail "Stop ilserver.service before applying (systemctl stop ilserver)."
+    elif [[ $load != not-found ]]; then
+        fail "Cannot qualify ilserver.service (LoadState: $load)."
+    fi
     # Prevent a concurrent web-account maintenance/cron process from changing targets.
-    if pgrep -u "$web" >/dev/null; then fail "Stop remaining processes of $web (cron/workers included)."; else
+    if pgrep -u "$web" >/dev/null; then
+        printf 'Remaining processes / processus restants (no command arguments):\n' >&2
+        ps -u "$web" -o pid,ppid,stat,etime,comm >&2 || true
+        printf 'Identify each service with: cat /proc/PID/cgroup\n' >&2
+        fail "Stop remaining processes of $web (cron/workers included)."
+    else
         rc=$?; [[ $rc == 1 ]] || fail "Cannot inspect processes of $web."
     fi
 fi

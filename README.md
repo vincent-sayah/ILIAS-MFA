@@ -162,3 +162,8 @@ Le paquet public [ILIAS10-MFA](https://github.com/vincent-sayah/ILIAS10-MFA) reg
 ### Distribution 1.1.2 (candidat)
 
 Le paquet public [ILIAS10-MFA](https://github.com/vincent-sayah/ILIAS10-MFA) sépare l'administration MFA en cinq sous-onglets natifs, adapte le tableau de diagnostic aux écrans étroits et fournit un script de durcissement limité aux chemins MFA/authentification. Le README public couvre l'installation de A à Z, la clé, la mise à jour depuis la 1.1.1 et la désinstallation. Les six recettes, le runtime et le schéma DB 7 sont inchangés. Voir [qualification 1.1.2](docs/public-distribution-1.1.2.md).
+
+
+### Distribution 1.1.3 (candidat)
+
+Nouvelle opération collective de retrait de l'obligation MFA dans Gestion par rôle, avec aperçu, avertissement explicite, confirmation, révision de politique et audit transactionnel. Conservation des facteurs, codes, quotas, du runtime, des recettes et de la DB 7. Le script de durcissement identifie aussi ilServer et les processus restants. Voir [qualification 1.1.3](docs/public-distribution-1.1.3.md).

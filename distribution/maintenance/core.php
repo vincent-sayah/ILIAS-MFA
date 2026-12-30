@@ -148,7 +148,7 @@ function dbPreflight(string $root,string $plugin,string $db,string $client,strin
     $identity=$info['database_identity']??null;
     need(is_string($identity) && preg_match('/\A[0-9a-f]{64}\z/',$identity)===1
         && $info['known']===true && $info['installed']===false && $info['activated']===false
-        && $info['available']==='1.1.2' && ($info['preflight']??false)===true,
+        && $info['available']==='1.1.3' && ($info['preflight']??false)===true,
         'Le plugin doit être découvert mais jamais installé. Vérifiez aussi l’état natif (désinstallez l’ancienne déclaration via ILIAS).');
     echo "OK : ILIAS mono-client, base locale, compte de secours et installation vierge.\n";
     return $identity;

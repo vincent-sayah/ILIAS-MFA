@@ -100,6 +100,59 @@ try {
     check090($auditCount()===4 && rejects090(fn()=>$store->apply($plan,2001)) && $auditCount()===4,'audit exact et ancien aperçu refusé');
     $summary=$store->summary();
     check090($summary['protected']===3 && $summary['pending']===2 && $summary['inconsistent']===1,'tableau de bord');
+    $stage='retrait par rôle 1.1.3';
+    // Multiple role membership is intentionally not a persistent policy source:
+    // the preview states which individual policies will be changed.
+    $db->manipulate('INSERT INTO rbac_ua VALUES (101,20),(101,25)');
+    $gate = $db->fetchAssoc($db->query('SELECT * FROM '.EnrollmentStore::FACTOR.' WHERE usr_id=20'));
+    $db->manipulate("INSERT INTO auth_authhk_mfa10_login_attempt VALUES (20,1900,3)");
+    $quota = $db->fetchAssoc($db->query('SELECT * FROM auth_authhk_mfa10_login_attempt WHERE usr_id=20'));
+    $db->manipulate("INSERT INTO ".EnrollmentStore::POLICY." VALUES (26,1,'".str_repeat('e',64)."',1000,9,1)");
+    $outside=$policy(26);
+
+    $snapshot = [];
+    foreach ([20,21,25,27,29] as $id) $snapshot[$id]=$policy($id);
+    $disable=$store->preview(100,false,false,'disable');
+    $m=$disable['members'];
+    check090($m[20]['action']==='disable' && $m[21]['action']==='disable_pending'
+        && $m[25]['action']==='disable' && $m[27]['action']==='disable_pending'
+        && $m[29]['action']==='disable','aperçu des facteurs et autorisations à désactiver');
+    check090($m[6]['action']==='excluded' && $m[9]['action']==='excluded'
+        && $m[13]['action']==='excluded' && $m[24]['action']==='excluded'
+        && $m[22]['action']==='inactive' && $m[23]['action']==='external'
+        && $m[28]['action']==='inconsistent' && !isset($m[26]),'exclusions conservées au retrait');
+    check090(rejects090(fn()=>$store->preview(100,true,false,'disable')) &&
+        rejects090(fn()=>$store->preview(100,false,false,'reset')),'opérations ambiguës refusées');
+    $db->manipulate('DELETE FROM rbac_ua WHERE rol_id=100 AND usr_id=21');
+    check090(rejects090(fn()=>$store->apply($disable,2100)) && $policy(20)===$snapshot[20] && $auditCount()===4,
+        'retrait : affectation modifiée, refus global');
+    $db->manipulate('INSERT INTO rbac_ua VALUES (100,21)');
+    $db->manipulate('CREATE TRIGGER reject_fixture BEFORE INSERT ON '.AuditStore::TABLE
+        ." FOR EACH ROW BEGIN IF NEW.usr_id=21 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture'; END IF; END");
+    check090(rejects090(fn()=>$store->apply($disable,2100)) && $policy(20)===$snapshot[20]
+        && $policy(21)===$snapshot[21] && $auditCount()===4,'retrait : panne audit, rollback du lot');
+    $db->manipulate('DROP TRIGGER reject_fixture');
+    check090($store->apply($disable,2100)===5,'retrait des cinq politiques');
+    foreach ($snapshot as $id=>$old) {
+        $current=$policy($id);
+        check090((int)$current['mfa_required']===0 && (int)$current['setup_allowed']===0
+            && $current['revision']!==$old['revision'] && (int)$current['changed_by']===9
+            && (int)$current['changed_at']===2100,'obligation retirée et révision renouvelée : '.$id);
+    }
+    check090($policy(28)['revision']===str_repeat('b',64) && $policy(26)===$outside,'incohérence et non-membre protégé inchangés');
+    check090($db->fetchAssoc($db->query('SELECT * FROM '.EnrollmentStore::FACTOR.' WHERE usr_id=20'))===$gate,
+        'facteur, compteur et récupération strictement intacts');
+    check090($db->fetchAssoc($db->query('SELECT * FROM auth_authhk_mfa10_login_attempt WHERE usr_id=20'))===$quota,
+        'budget de tentatives inchangé');
+    $events=$db->fetchAssoc($db->query("SELECT COUNT(*) AS n FROM ".AuditStore::TABLE." WHERE `event`='disable' AND actor_id=9"));
+    check090((int)$events['n']===5 && $auditCount()===9,'audit de chaque retrait');
+    check090(rejects090(fn()=>$store->apply($disable,2101)) && $auditCount()===9,'aperçu consommé/obsolète refusé');
+    $after=$store->preview(100,false,false,'disable');
+    check090($after['members'][20]['action']==='optional' && $store->apply($after,2101)===0
+        && $auditCount()===9,'second retrait sans changement');
+    check090($store->apply($store->preview(100,false),2200)===3
+        && (int)$policy(20)['mfa_required']===1 && (int)$policy(21)['setup_allowed']===0,
+        'réimposition sans réenrôlement des facteurs existants');
     $stage='limites';
     for ($i=1000;$i<=1100;++$i) $db->manipulateF('INSERT INTO rbac_ua VALUES (102,%s)',['integer'],[$i]);
     check090(rejects090(fn()=>$store->preview(102,true)),'plus de 100 membres : refus sans troncature');

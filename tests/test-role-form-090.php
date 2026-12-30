@@ -20,3 +20,13 @@ checkForm090(!$valid(now:2300) && $valid(now:2299),'frontière cinq minutes');
 checkForm090(!$valid(now:1999),'recul de l’horloge');
 checkForm090(!$valid(token:[]) && !$valid(token:'bad'),'CSRF invalide');
 checkForm090(!$valid(state:[]),'formulaire consommé');
+
+function rejectsForm113(mixed $operation,mixed $authorize): bool {
+    try { ilMfa10RoleAdmin::operation($operation,$authorize); return false; }
+    catch (RuntimeException $e) { return true; }
+}
+checkForm090(ilMfa10RoleAdmin::operation('disable',null)==='disable','retrait explicite');
+checkForm090(ilMfa10RoleAdmin::operation('enable','yes')==='enable','activation avec autorisation');
+checkForm090(rejectsForm113('disable','yes'),'retrait et autorisation mutuellement exclusifs');
+checkForm090(rejectsForm113(null,null) && rejectsForm113(['disable'],null)
+    && rejectsForm113('reset',null) && rejectsForm113('enable',['yes']),'opérations et types invalides refusés');

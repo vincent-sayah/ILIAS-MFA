@@ -27,5 +27,5 @@ admin_tab_audit#:#Audit log
 diagnostic_script_title#:#Permission hardening script
 diagnostic_script_trusted#:#Run the script as root from a verified, root-owned copy of the public ILIAS10-MFA repository OUTSIDE the web root (for example /opt/ILIAS10-MFA). Adapt that location as needed. Never run the Apache-writable copy as root.
 diagnostic_script_check#:#1. Preview scope and check paths without changing permissions.
-diagnostic_script_apply#:#2. After a full backup, verification of source integrity, server isolation and stopping web-account tasks (including scheduled jobs), apply hardening. Do not force a refused operation.
-diagnostic_script_after#:#3. Verify core status as root using the trusted manager, then restart services manually and refresh this diagnostic. Future protected-code maintenance requires the root maintenance account; see the README. ILIAS data and key contents are unchanged.
+diagnostic_script_apply#:#2. After a full backup, verification of source integrity, server isolation and stopping web-account tasks (including scheduled jobs), apply hardening. Do not force a refused operation. Also stop ilserver.service when installed (Java/Lucene). The script lists remaining processes.
+diagnostic_script_after#:#3. Verify core status as root using the trusted manager, then restart services manually and refresh this diagnostic. Future protected-code maintenance requires the root maintenance account; see the README. ILIAS data and key contents are unchanged. Restart ilserver as well if it was active before maintenance.

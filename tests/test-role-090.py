@@ -20,7 +20,7 @@ class RoleTest(unittest.TestCase):
         self.assertIn('LIMIT 101',source)
         self.assertIn('REPEATABLE-READ',source)
         self.assertIn('FOR UPDATE',source)
-        self.assertIn("$this->preview($plan['role'],$plan['authorize'],true) !== $plan",source)
+        self.assertIn("$this->preview($plan['role'],$plan['authorize'],true,$plan['operation']) !== $plan",source)
         self.assertIn("!$audit->record",source)
         self.assertIn('ROLLBACK AND NO CHAIN NO RELEASE',source)
     def test_confirmation_and_translations(self):

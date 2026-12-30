@@ -32,7 +32,7 @@ class Distribution111(unittest.TestCase):
     def test_package(self):
         self.assertEqual({'README.md','MultiFactorAuth'},{p.name for p in self.output.iterdir()})
         self.assertFalse(list(self.plugin.rglob('*.py')))
-        self.assertIn("'1.1.2'",(self.plugin/'plugin.php').read_text())
+        self.assertIn("'1.1.3'",(self.plugin/'plugin.php').read_text())
         self.assertEqual('../../../../../../../../.mfa/dependencies',json.loads((self.plugin/'composer.json').read_text())['config']['vendor-dir'])
     def test_native_integration(self):
         for version in ('10.2','10.12'):

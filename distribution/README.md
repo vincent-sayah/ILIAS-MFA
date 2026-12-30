@@ -1,8 +1,8 @@
 # MultiFactorAuth pour ILIAS 10
 
-**Version 1.1.2 — candidat de qualification : cinq sous-onglets natifs, diagnostic responsive et script de durcissement.**
+**Version 1.1.3 — candidat de qualification : désactivation en lot de l’obligation MFA par rôle, diagnostic et durcissement.**
 
-Ce dépôt contient uniquement le paquet distribuable `MultiFactorAuth` et ce guide. Le raccord de connexion 1.0.0 a été qualifié sur une VM ILIAS 10.12. La 1.1.1 a été préparée sur ILIAS 10.12 avec Composer sous Apache et l’onglet MFA natif est visible. La 1.1.2 conserve le même raccord, le même runtime et la DB-Version 7 ; son interface, sa mise à jour et son script doivent encore être qualifiés sur la VM. Ne pas déployer cette version en production avant cette qualification et la revue de sécurité.
+Ce dépôt contient uniquement le paquet distribuable `MultiFactorAuth` et ce guide. Le raccord de connexion 1.0.0 a été qualifié sur une VM ILIAS 10.12. La 1.1.1 a été préparée sur ILIAS 10.12 avec Composer sous Apache et l’onglet MFA natif est visible. Les cinq sous-onglets et l’application du script de durcissement 1.1.2 ont été validés sur la VM ILIAS 10.12. La 1.1.3 conserve le même raccord, le même runtime et la DB-Version 7 ; la nouvelle opération collective et la mise à jour doivent encore être qualifiées. Ne pas déployer cette version en production avant cette qualification et la revue de sécurité.
 
 ## Fonctionnalités
 
@@ -11,7 +11,7 @@ Ce dépôt contient uniquement le paquet distribuable `MultiFactorAuth` et ce gu
 - Secret TOTP chiffré, clé maîtresse hors du répertoire public ; prévention de la réutilisation d'un code déjà consommé.
 - Huit codes de récupération à usage unique ; renouvellement et révocation des anciens codes ; leur valeur n'est pas conservée en clair.
 - Activation personnelle pour les utilisateurs éligibles, onglet MFA dans les paramètres personnels, consultation du nombre de codes de récupération restants.
-- Obligation MFA par compte ou par action administrative sur les membres d'un rôle éligible. La sélection par rôle applique une politique **individuelle** aux membres concernés au moment de l'action ; ce n'est pas une règle d'héritage dynamique pour les futurs membres.
+- Activation ou désactivation de l’obligation MFA par compte ou par action administrative sur les membres d'un rôle éligible. La sélection par rôle applique une politique **individuelle** aux membres concernés au moment de l'action ; ce n'est pas une règle d'héritage dynamique pour les futurs membres.
 - Enrôlement autorisé, réinitialisation du facteur et gestion administrative des politiques. Les révisions de politique invalident les anciennes preuves de session.
 - Après cinq validations MFA consécutives refusées, blocage individuel de cinq minutes avec délai restant ; une réussite remet à zéro le quota. Un autre compte n'est pas bloqué par ce quota.
 - Administration native : **Administration → Gestion des utilisateurs → Authentification / Nouvelle inscription → MFA**. La configuration du plugin conserve les mêmes fonctionnalités et le diagnostic des permissions.
@@ -26,7 +26,7 @@ Ce dépôt contient uniquement le paquet distribuable `MultiFactorAuth` et ce gu
 - **HTTPS indispensable en production** : HTTP n'est admis que pour un laboratoire isolé, sans données ni identifiants réels. Cette version exige la confirmation explicite de la VM de qualification.
 - Deux modes d'installation : **compatible Apache**, avec Composer exécuté sous le compte web non privilégié (par exemple `apache:apache`), ou maintenance privilégiée avec chemins protégés appartenant à root. En mode compatible, le code modifiable par PHP-FPM représente un risque de contournement du MFA ; le diagnostic le signale sans désactiver la protection. En production, privilégier la séparation des propriétaires. Ne jamais donner sudo à Apache ni utiliser `chmod 777`.
 - La clé de 32 octets reste dans `/etc/ilias-mfa/master.key`, hors ILIAS, détenue par root et lisible par le groupe web. Ses exigences de sécurité restent bloquantes indépendamment du mode compatible. Les fichiers d’état, les dépendances, les sauvegardes et le verrou sont regroupés sous `$ROOT/.mfa/`, **hors du DocumentRoot** (qui doit être `$ROOT/public`).
-- Installation neuve : les cinq tables MFA doivent être absentes et aucune version du plugin ne doit être enregistrée dans ILIAS. La seule mise à jour directe prise en charge par ce paquet est depuis la 1.1.1 activée et vérifiée (voir plus bas). Une ancienne transaction doit être restaurée avec son propre gestionnaire avant de changer de version. **Ne pas utiliser ce paquet pour mettre à niveau une installation 1.0.0 ou 1.1.0 active.** Restaurer et désinstaller avec le gestionnaire de la version d'origine avant de préparer une installation vierge. Ne jamais déplacer à la main un runtime actif.
+- Installation neuve : les cinq tables MFA doivent être absentes et aucune version du plugin ne doit être enregistrée dans ILIAS. La seule mise à jour directe prise en charge par ce paquet est depuis la 1.1.2 activée et vérifiée (voir plus bas). Une ancienne transaction doit être restaurée avec son propre gestionnaire avant de changer de version. **Ne pas utiliser ce paquet pour mettre à niveau une installation 1.0.0 ou 1.1.0 active.** Restaurer et désinstaller avec le gestionnaire de la version d'origine avant de préparer une installation vierge. Ne jamais déplacer à la main un runtime actif.
 
 ## Installation (sans Python)
 
@@ -181,7 +181,7 @@ runuser -u "$WEB" -- php "$PLUGIN/maintenance/native.php" \
 runuser -u "$WEB" -- env MFA_WEB_USER="$WEB" php "$PLUGIN/maintenance/manage.php" status
 ```
 
-Attendu avant une installation neuve : `known:true`, `installed:false`, `activated:false`, `current:null`, `available:"1.1.2"`, `preflight:true`. Si une ancienne version est encore enregistrée, et **uniquement si le cœur est vérifié original**, restreindre le réseau au seul administrateur, redémarrer, désactiver/désinstaller dans Administration → Plugins (ne pas supprimer les nouveaux fichiers et ne pas choisir Mettre à jour), puis arrêter de nouveau les services et relancer ce précontrôle. Si le cœur n'est pas original, restaurer avec son gestionnaire de version d'origine. Ne pas modifier directement la table native des plugins.
+Attendu avant une installation neuve : `known:true`, `installed:false`, `activated:false`, `current:null`, `available:"1.1.3"`, `preflight:true`. Si une ancienne version est encore enregistrée, et **uniquement si le cœur est vérifié original**, restreindre le réseau au seul administrateur, redémarrer, désactiver/désinstaller dans Administration → Plugins (ne pas supprimer les nouveaux fichiers et ne pas choisir Mettre à jour), puis arrêter de nouveau les services et relancer ce précontrôle. Si le cœur n'est pas original, restaurer avec son gestionnaire de version d'origine. Ne pas modifier directement la table native des plugins.
 
 Une fois le précontrôle conforme, relancer seulement la préparation, avec les mêmes variables que l'installation :
 
@@ -198,7 +198,7 @@ Vérifier `mfa:status` avant tout redémarrage. Ne pas continuer si la préparat
 
 1. Se connecter avec le compte de secours depuis une nouvelle fenêtre privée (URL de connexion : `https://<serveur>/login.php?client_id=<client>` ; HTTP uniquement sur VM isolée). Après reconstruction des artefacts, ne pas réutiliser une ancienne URL avec `cmdNode`.
 2. Ouvrir **Administration → Plugins** et rechercher `MultiFactorAuth`.
-3. Choisir **Installer**. ILIAS exécute les sept migrations et crée les cinq tables MFA. Vérifier la version `1.1.2` et la DB-Version `7`.
+3. Choisir **Installer**. ILIAS exécute les sept migrations et crée les cinq tables MFA. Vérifier la version `1.1.3` et la DB-Version `7`.
 4. Choisir **Activer**. L'activation est refusée si le raccord, les tables, la clé ou le compte de secours ne sont pas vérifiés.
 5. Choisir **Configurer**, puis **Diagnostic sécurité**. Consulter le diagnostic ; les avertissements relatifs aux propriétaires/droits ne bloquent pas les politiques MFA. Tester dans un premier temps un seul utilisateur local non administrateur ; imposer le MFA et autoriser l'enrôlement après vérification de son identité. Ne pas utiliser le secours comme compte de test.
 6. Dans une nouvelle session, connecter ce compte avec son mot de passe, scanner le QR code, saisir un TOTP valide, puis conserver les huit codes de récupération hors ligne. Se déconnecter et vérifier que la prochaine connexion exige un nouveau TOTP.
@@ -212,7 +212,7 @@ L'onglet **MFA** d'Administration → Gestion des utilisateurs → Authentificat
 | Diagnostic sécurité | Contrôle des permissions, risques et script de durcissement à lancer sur le serveur. Le tableau s'adapte aux petits écrans. |
 | Tableau de bord MFA | Nombre de comptes ayant une politique ou un facteur, comptes protégés, enrôlements en attente, incohérences, facteurs facultatifs, heure UTC et compte de secours. |
 | Gestion des utilisateurs | Recherche par identifiant, obligation individuelle, autorisation d'enrôlement, réinitialisation et liste des comptes concernés. |
-| Gestion par rôle | Recherche d'un rôle, prévisualisation des membres et confirmation des changements de politique individuelle. |
+| Gestion par rôle | Recherche d'un rôle, choix entre imposer ou désactiver l’obligation MFA, prévisualisation des membres et confirmation des changements individuels. |
 | Journal d'audit | Événements, filtres, pagination et export CSV. |
 
 Le tableau de bord est ouvert par défaut. Les formulaires restent dans le sous-onglet courant et utilisent les protections CSRF existantes. Aucun changement de politique ne peut être envoyé depuis le diagnostic ou le tableau de bord.
@@ -221,27 +221,40 @@ Dans les deux menus, le diagnostic contrôle les chemins concernés, affiche les
 
 L'utilisateur peut consulter son onglet **Double authentification (MFA)** dans les paramètres personnels, activer son facteur lorsqu'il est éligible et renouveler les codes de récupération avec les vérifications demandées. Lorsqu'une politique impose le MFA, le mot de passe seul ne suffit pas. L'administrateur peut gérer les politiques par compte, effectuer une action administrative sur un rôle, réinitialiser un facteur et consulter/exporter le journal d'audit. Après perte du téléphone, utiliser un code de récupération restant ; à défaut, demander un réenrôlement à l'administrateur après vérification d'identité.
 
+### Désactiver l’obligation MFA par rôle
+
+1. Ouvrir **Gestion par rôle**, rechercher puis sélectionner le rôle.
+2. Choisir **Désactiver l’obligation MFA** (laisser l’autorisation d’enrôlement décochée).
+3. Cliquer sur **Afficher l’aperçu**. Examiner tous les comptes, les exclusions et le nombre de modifications.
+4. Confirmer explicitement le retrait, puis vérifier le journal d’audit (événement de désactivation par compte).
+
+Cette action ponctuelle retire l’obligation des membres directs éligibles (100 membres maximum), sans modifier les affectations RBAC. Les comptes concernés peuvent ensuite se connecter avec leur seul mot de passe. Elle touche leurs politiques **individuelles**, même si l’obligation avait été imposée directement ou via un autre rôle ; il n’existe pas de priorité/héritage de politiques par rôle. Les comptes hors rôle, de secours, administrateurs, anonymes, inactifs, externes et incohérents sont exclus. Les facteurs, codes de récupération et compteurs d’essai existants sont conservés ; les autorisations d’enrôlement en attente sont annulées. Une nouvelle révision invalide les anciens défis/preuves. Toute modification d’un membre ou d’une politique entre l’aperçu et la confirmation fait refuser le lot entier, comme toute panne de l’écriture de l’audit. Pour réimposer le MFA, choisir l’opération inverse ; les facteurs encore enregistrés sont réutilisables.
+
 Si des codes valides sont refusés, vérifier d'abord l'heure serveur et téléphone. Ne pas élargir la fenêtre TOTP ni désactiver la protection pour compenser une horloge décalée. Ne jamais transmettre un QR code, la clé de configuration, un code de récupération ou une capture qui les contient.
 
-## Mise à jour depuis la version 1.1.1 (sans perte de données)
+## Mise à jour depuis la version 1.1.2 (sans perte de données)
 
-La 1.1.2 ne modifie **ni les six raccords du cœur, ni le runtime actif, ni les tables ni la clé** de la 1.1.1. Effectuer cette mise à jour uniquement sur une 1.1.1 installée, activée, DB-Version 7, cœur `patched` et runtime vérifié. Les autres versions doivent suivre leur procédure de restauration. Cette méthode est destinée au mode compatible Apache, avant application du durcissement ; pour un arbre déjà durci, organiser un déploiement des artefacts et de l'autoloader avec des droits de maintenance adaptés, sans relancer du PHP modifiable par Apache en root.
+La 1.1.3 ne modifie **ni les six raccords du cœur, ni le runtime actif, ni les tables ni la clé** de la 1.1.2. Effectuer cette mise à jour uniquement sur une 1.1.2 installée, activée, DB-Version 7, cœur `patched` et runtime vérifié. Les autres versions doivent suivre leur procédure de restauration. Cette méthode est destinée au mode compatible Apache, avant application du durcissement ; pour un arbre déjà durci, organiser un déploiement des artefacts et de l'autoloader avec des droits de maintenance adaptés, sans relancer du PHP modifiable par Apache en root.
 
 1. Sauvegarder VM, base, fichiers et clé ; isoler le trafic et arrêter les tâches planifiées de maintenance. Vérifier l'état avec `mfa:status` avant de remplacer les fichiers.
-2. En root, récupérer le paquet 1.1.2 dans le dépôt de confiance et remplacer **uniquement** le répertoire du plugin, en conservant l'ancien hors du webroot :
+2. En root, récupérer le paquet 1.1.3 dans le dépôt de confiance et remplacer **uniquement** le répertoire du plugin, en conservant l'ancien hors du webroot :
 
 ```bash
 git -C /opt/ILIAS10-MFA pull --ff-only origin main
 grep '^\$version' /opt/ILIAS10-MFA/MultiFactorAuth/plugin.php
 systemctl stop httpd php-fpm
-OLD=$(mktemp -d /root/mfa-plugin-111.XXXXXXXX)
+OLD=$(mktemp -d /root/mfa-plugin-112.XXXXXXXX)
 mv -- "$PLUGIN" "$OLD/MultiFactorAuth" &&
 cp -a /opt/ILIAS10-MFA/MultiFactorAuth "$PLUGIN" || { echo "Copie refusée : conserver les services arrêtés"; exit 1; }
 # Si la copie a réussi, conserver le verrou Composer créé localement :
 if [ -f "$OLD/MultiFactorAuth/composer.lock" ]; then
     cp -a "$OLD/MultiFactorAuth/composer.lock" "$PLUGIN/composer.lock"
 fi
+# Choisir le mode de permissions correspondant à l’installation existante.
+# Mode compatible Apache :
 chown -R "$WEB:$WEB" "$PLUGIN"
+# OU, en mode déjà durci, à la place du chown précédent :
+# chown -R "root:$WEB" "$PLUGIN"
 find "$PLUGIN" -type d -exec chmod 0755 {} +
 find "$PLUGIN" -type f -exec chmod 0644 {} +
 ```
@@ -257,7 +270,9 @@ runuser -u "$WEB" -- env MFA_WEB_USER="$WEB" \
     php "$PLUGIN/maintenance/manage.php" status
 ```
 
-Attendu : six fichiers `patched`, runtime présent et vérifié. Si un contrôle échoue, laisser les services arrêtés et revenir à la sauvegarde. Sinon, redémarrer PHP-FPM et Apache sous accès administrateur isolé, ouvrir une nouvelle page de connexion, puis **Administration → Plugins → MultiFactorAuth → Mettre à jour**. Vérifier version actuelle 1.1.2, DB-Version 7 et activation. Il n'y a pas de nouvelle migration de données. Tester les cinq sous-onglets, un utilisateur MFA déjà enrôlé, le secours, les deux routes administratives et les formulaires. Ne pas réouvrir au trafic si une protection a régressé.
+Sur un arbre durci, exécuter le contrôle d’état en root via le gestionnaire PHP fiabilisé, pas sous Apache (le journal est privé). Si la reconstruction native échoue sur les droits, ne jamais la relancer en root sur un arbre contenant du code non fiable ; conserver les services arrêtés et organiser le droit de déploiement ciblé nécessaire.
+
+Attendu : six fichiers `patched`, runtime présent et vérifié. Si un contrôle échoue, laisser les services arrêtés et revenir à la sauvegarde. Sinon, redémarrer PHP-FPM et Apache sous accès administrateur isolé, ouvrir une nouvelle page de connexion, puis **Administration → Plugins → MultiFactorAuth → Mettre à jour**. Vérifier version actuelle 1.1.3, DB-Version 7 et activation. Il n'y a pas de nouvelle migration de données. Tester les cinq sous-onglets, un utilisateur MFA déjà enrôlé, le secours, les deux routes administratives et les formulaires. Ne pas réouvrir au trafic si une protection a régressé.
 
 ## Désinstallation et restauration
 
@@ -332,10 +347,15 @@ PLUGIN="$ROOT/public/Customizing/global/plugins/Services/Authentication/Authenti
 bash "$SCRIPT" --check "$ROOT" "$WEB"
 ```
 
-Si le résultat est conforme, isoler le serveur et arrêter Apache, PHP-FPM, cron/worker si ces derniers utilisent le compte web. Le script refuse tout processus restant de ce compte, une transaction concurrente, un lien, un fichier spécial ou un montage dans les arbres de code concernés. Il ne doit pas être forcé.
+Si le résultat est conforme, isoler le serveur et arrêter Apache, PHP-FPM, ilServer (Java/Lucene, s’il est installé) et cron/worker si ces derniers utilisent le compte web. Noter les services actifs afin de ne redémarrer ensuite que ceux qui étaient actifs. Le script refuse et affiche tout processus restant de ce compte (PID, PPID, nom sans arguments ; identifier le service avec `cat /proc/PID/cgroup`), une transaction concurrente, un lien, un fichier spécial ou un montage dans les arbres de code concernés. Il ne doit pas être forcé.
 
 ```bash
 systemctl stop httpd php-fpm
+# Si le serveur Java ILIAS existe :
+if [ "$(systemctl show -p LoadState --value ilserver.service)" = loaded ]; then
+    systemctl stop ilserver
+fi
+ps -u "$WEB" -o pid,ppid,stat,etime,comm
 bash "$SCRIPT" --apply "$ROOT" "$WEB"
 ```
 
@@ -354,6 +374,8 @@ Après `APPLY OK`, **seulement si le code a été vérifié et fiabilisé indép
 ```bash
 MFA_WEB_USER="$WEB" php "$PLUGIN/maintenance/manage.php" status
 # Si les six fichiers sont patched et le runtime vérifié :
+# Redémarrer ilserver s’il était actif avant la maintenance :
+# systemctl start ilserver
 systemctl start php-fpm
 systemctl start httpd
 systemctl is-active php-fpm httpd
