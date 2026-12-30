@@ -15,7 +15,6 @@ final class ilMfa10SecurityDiagnostic
     {
         $paths = [];
         $issues = [];
-        $commands = [];
         $manual = false;
         $checked = 0;
         $limit = 6000;
@@ -40,7 +39,6 @@ final class ilMfa10SecurityDiagnostic
         // Check the web-visible code trees, not ILIAS data/uploads or cache.
         // Never follow symlinks. Stop at a fixed bound on large trees.
         $trees = [$plugin,$root.'/.mfa/runtime',$root.'/.mfa/dependencies'];
-        $covered = [];
         foreach ($trees as $tree) {
             if (!file_exists($tree) && !is_link($tree)) continue;
             $addParents($tree,true);
@@ -55,14 +53,12 @@ final class ilMfa10SecurityDiagnostic
                     }
                     $path=$entry->getPathname();
                     $paths[$path]=$entry->isDir()&&!$entry->isLink();
-                    $covered[$path]=$tree;
                     $count++;
                 }
             } catch (Throwable $e) {
                 $manual=true; $issues[]=['path'=>$tree,'reason'=>'unreadable','owner'=>'—','mode'=>'—'];
             }
         }
-        $treeIssues=[];
         foreach ($paths as $path=>$directory) {
             $checked++;
             clearstatcache(true,$path);
@@ -80,27 +76,10 @@ final class ilMfa10SecurityDiagnostic
             // by that user. is_writable additionally detects effective ACLs.
             if ($stat['uid']!==0 || ($stat['mode']&0022)!==0 || is_writable($path)) {
                 $issues[]=['path'=>$path,'reason'=>'writable','owner'=>$owner,'mode'=>$mode];
-                if (isset($covered[$path])) $treeIssues[$covered[$path]]=true;
-                elseif (in_array($path,[$root.'/.mfa/transaction',$root.'/.mfa/archives'],true)) {
-                    // A private journal/archives may contain originals with
-                    // deliberate metadata. Avoid recursive permission advice.
+                if (in_array($path,[$root.'/.mfa/transaction',$root.'/.mfa/archives'],true)) {
                     $manual=true;
-                    $quoted=escapeshellarg($path);
-                    $commands[]='find -P '.$quoted.' -xdev -type d -exec chown root -- {} +';
-                    $commands[]='find -P '.$quoted.' -xdev -type f -exec chown root -- {} +';
-                    $commands[]='find -P '.$quoted.' -xdev \( -type d -o -type f \) -exec chmod go-w -- {} +';
-                    $commands[]='chmod 0700 -- '.$quoted;
-                } else {
-                    $commands[]='chown --no-dereference root -- '.escapeshellarg($path);
-                    $commands[]='chmod go-w -- '.escapeshellarg($path);
                 }
             }
-        }
-        foreach (array_keys($treeIssues) as $tree) {
-            $quoted=escapeshellarg($tree);
-            $commands[]='find -P '.$quoted.' -xdev -type d -exec chown root -- {} +';
-            $commands[]='find -P '.$quoted.' -xdev -type f -exec chown root -- {} +';
-            $commands[]='find -P '.$quoted.' -xdev \\( -type d -o -type f \\) -exec chmod go-w -- {} +';
         }
         // The key stays outside the web tree. Its contents are NEVER read.
         $key='/etc/ilias-mfa/master.key';
@@ -114,7 +93,25 @@ final class ilMfa10SecurityDiagnostic
             $issues[]=['path'=>$key,'reason'=>'key','owner'=>'—','mode'=>'—'];
             $manual=true;
         }
-        return ['checked'=>$checked,'issues'=>$issues,'commands'=>array_values(array_unique($commands)),'manual'=>$manual];
+        return ['checked'=>$checked,'issues'=>$issues,'commands'=>self::commands($root),'manual'=>$manual];
+    }
+
+    /** Only display a reference to a trusted external checkout, never run it
+     * from this web request or suggest executing a web-owned script as root. */
+    private static function commands(string $root): array
+    {
+        $user = posix_getpwuid(posix_geteuid());
+        $web = is_array($user) ? ($user['name'] ?? '') : '';
+        if ($web === 'root' || !is_string($web) || preg_match('/\A[a-z_][a-z0-9_-]{0,31}\z/',$web)!==1) return [];
+        $script = 'bash /opt/ILIAS10-MFA/MultiFactorAuth/maintenance/harden-permissions.sh';
+        $target = escapeshellarg($root).' '.escapeshellarg($web);
+        return [$script.' --check '.$target,'systemctl stop httpd php-fpm',$script.' --apply '.$target];
+    }
+
+    private static function cell(string $label,string $value): string
+    {
+        return '<td role="cell"><span class="mfa-diagnostic-mobile-label" aria-hidden="true">'
+            .$label.'</span>'.$value.'</td>';
     }
 
     public static function render(ilMultiFactorAuthPlugin $plugin,string $root): string
@@ -127,29 +124,31 @@ final class ilMfa10SecurityDiagnostic
             $recipe=$recipes[$version]??[];
             $report=self::inspect($root,$pluginPath,array_merge(array_keys($recipe['files']??[]),array_keys($recipe['boundary']??[])));
             $bad=count($report['issues']);
-            $html='<details'.($bad?' open':'').'><summary>'.$t('diagnostic_title').' — '
-                .($bad?$t('diagnostic_warning'):$t('diagnostic_ok')).' ('.$report['checked'].')</summary>'
+            $html='<section class="mfa-diagnostic"><h3>'.$t('diagnostic_title').' — '
+                .($bad?$t('diagnostic_warning'):$t('diagnostic_ok')).' ('.$report['checked'].')</h3>'
                 .'<p>'.$t('diagnostic_scope').'</p>';
             if ($bad) {
-                $html.='<div class="alert alert-warning">'.$t('diagnostic_risk').'</div>'
-                    .'<p>'.$bad.' '.$t('diagnostic_issues').'</p><div class="table-responsive"><table class="table table-striped">'
-                    .'<thead><tr><th>'.$t('diagnostic_path').'</th><th>'.$t('diagnostic_owner').'</th><th>'.$t('diagnostic_mode').'</th><th>'.$t('diagnostic_result').'</th></tr></thead><tbody>';
+                $html.='<div class="alert alert-warning">'.$t('diagnostic_risk').'</div>';
+                if ($report['commands']) {
+                    $html.='<details><summary>'.$t('diagnostic_script_title').'</summary><p>'.$t('diagnostic_script_trusted').'</p>'
+                        .'<p>'.$t('diagnostic_script_check').'</p><pre>'.self::esc($report['commands'][0]).'</pre>'
+                        .'<p>'.$t('diagnostic_script_apply').'</p><pre>'.self::esc(implode("\n",array_slice($report['commands'],1))).'</pre>'
+                        .'<p>'.$t('diagnostic_script_after').'</p></details>';
+                }
+                $html.='<p>'.$bad.' '.$t('diagnostic_issues').'</p><div class="table-responsive mfa-diagnostic-table"><table role="table" class="table table-striped">'
+                    .'<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">'.$t('diagnostic_path').'</th><th scope="col" role="columnheader">'.$t('diagnostic_owner').'</th><th scope="col" role="columnheader">'.$t('diagnostic_mode').'</th><th scope="col" role="columnheader">'.$t('diagnostic_result').'</th></tr></thead><tbody role="rowgroup">';
                 foreach (array_slice($report['issues'],0,100) as $issue) {
-                    $html.='<tr><td>'.self::esc($issue['path']).'</td><td>'.self::esc($issue['owner']).'</td><td>'.self::esc($issue['mode']).'</td><td>'.$t('diagnostic_'.$issue['reason']).'</td></tr>';
+                    $html.='<tr role="row">'.self::cell($t('diagnostic_path'),self::esc($issue['path']))
+                        .self::cell($t('diagnostic_owner'),self::esc($issue['owner']))
+                        .self::cell($t('diagnostic_mode'),self::esc($issue['mode']))
+                        .self::cell($t('diagnostic_result'),$t('diagnostic_'.$issue['reason'])).'</tr>';
                 }
                 $html.='</tbody></table></div>';
                 if ($bad>100) $html.='<p>'.$t('diagnostic_truncated').'</p>';
                 if ($report['manual']) $html.='<p>'.$t('diagnostic_manual').'</p>';
-                // Suppress recursive commands when inventory cannot be fully
-                // inspected (links, unknown files, traversal limit).
-                if (!$report['manual'] && $report['commands']) {
-                    $html.='<p>'.$t('diagnostic_commands').'</p><pre>'.self::esc(implode("\n",$report['commands'])).'</pre>';
-                } elseif ($report['commands']) {
-                    $html.='<p>'.$t('diagnostic_review_commands').'</p><pre>'.self::esc(implode("\n",$report['commands'])).'</pre>';
-                }
                 // The administrator must decide and execute commands locally.
             }
-            return $html.'</details>';
+            return $html.'</section>';
         } catch (Throwable $e) {
             return '<p class="alert alert-warning">'.$t('diagnostic_unavailable').'</p>';
         }

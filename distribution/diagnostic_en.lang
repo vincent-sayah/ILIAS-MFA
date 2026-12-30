@@ -19,3 +19,13 @@ diagnostic_manual#:#Manually review uninspected paths, private journals and anom
 diagnostic_commands#:#Suggested root commands, with services stopped and sources verified. Do not apply to ILIAS data, caches or logs. The plugin never executes these commands.
 diagnostic_review_commands#:#Examples for review only: do not run before checking anomalies and private archives. See the README for full hardening.
 diagnostic_unavailable#:#Diagnostic unavailable; this result does not change MFA policy.
+admin_tab_diagnostic#:#Security diagnostic
+admin_tab_dashboard#:#MFA dashboard
+admin_tab_users#:#User management
+admin_tab_roles#:#Role management
+admin_tab_audit#:#Audit log
+diagnostic_script_title#:#Permission hardening script
+diagnostic_script_trusted#:#Run the script as root from a verified, root-owned copy of the public ILIAS10-MFA repository OUTSIDE the web root (for example /opt/ILIAS10-MFA). Adapt that location as needed. Never run the Apache-writable copy as root.
+diagnostic_script_check#:#1. Preview scope and check paths without changing permissions.
+diagnostic_script_apply#:#2. After a full backup, verification of source integrity, server isolation and stopping web-account tasks (including scheduled jobs), apply hardening. Do not force a refused operation.
+diagnostic_script_after#:#3. Verify core status as root using the trusted manager, then restart services manually and refresh this diagnostic. Future protected-code maintenance requires the root maintenance account; see the README. ILIAS data and key contents are unchanged.

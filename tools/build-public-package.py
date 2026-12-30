@@ -140,58 +140,23 @@ def main():
     shutil.copyfile(ROOT/'distribution'/'class.ilMultiFactorAuthPlugin.php',target/'classes'/'class.ilMultiFactorAuthPlugin.php')
     shutil.copyfile(ROOT/'distribution'/'plugin.php',target/'plugin.php')
     for lang in ('fr','en'):
-        path=target/'lang'/('ilias_'+lang+'.lang'); txt=path.read_text().replace('1.0.0','1.1.1')
+        path=target/'lang'/('ilias_'+lang+'.lang'); txt=path.read_text().replace('1.0.0','1.1.2')
         txt='\n'.join(line for line in txt.splitlines() if not line.startswith(('activation_blocked#:#','core_restore_required#:#')))+'\n'
         txt+=('activation_blocked#:#Préparez le raccord avec Composer, installez le plugin puis activez-le.\ncore_restore_required#:#Vérifiez le raccord ; pour désinstaller, restaurez d’abord le cœur avec composer mfa:restore.\n' if lang=='fr' else 'activation_blocked#:#Prepare the integration with Composer, install the plugin and then activate it.\ncore_restore_required#:#Verify the integration; before uninstalling, restore the core with composer mfa:restore.\n')
         txt+=(ROOT/'distribution'/f'diagnostic_{lang}.lang').read_text()
         path.write_text(txt)
-    gui=target/'classes'/'class.ilMultiFactorAuthConfigGUI.php'; txt=gui.read_text()
-    anchor="        $content .= '<div class=\"alert ' . ($active ? 'alert-info' : 'alert-warning')"
-    assert txt.count(anchor)==1
-    txt=txt.replace(anchor,"        if (!$plugin->isActive() || !$active) {\n            $this->show($content . '<p>' . $text('activation_blocked') . '</p>');\n            return;\n        }\n\n"+anchor,1)
-    txt=txt.replace("final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI", "final class ilMfa10AdminGUI")
-    txt=txt.replace(" * @ilCtrl_IsCalledBy ilMultiFactorAuthConfigGUI: ilObjComponentSettingsGUI", " * Shared administration controller; route fixed by its native callers.")
-    txt=txt.replace("    public function performCommand(string $cmd): void", """    public function __construct(private ilMultiFactorAuthPlugin $plugin, private object $owner, private string $command)
-    {
-        if (!in_array($command, ['configure','mfaSettings'], true)) throw new LogicException('Invalid MFA route.');
-    }
-
-    private function show(string $html): void
-    {
-        global $DIC;
-        // Only these two fixed server-selected command names are allowed.
-        $DIC['tpl']->setContent(str_replace('name="cmd[configure]"', 'name="cmd['.$this->command.']"', $html));
-    }
-
-    public function render(): void""")
-    txt=txt.replace("$plugin = $this->getPluginObject();", "$plugin = $this->plugin;")
-    txt=txt.replace("            || $cmd !== 'configure'", "        ")
-    txt=txt.replace("$DIC['tpl']->setContent(", "$this->show(")
-    # Restore the single output sink (the replacement above also matches it).
-    txt=txt.replace("$this->show(str_replace(", "$DIC['tpl']->setContent(str_replace(")
-    for method in ('getFormAction','getLinkTarget'):
-        for comma in (', ', ','):
-            txt=txt.replace(f"$DIC->ctrl()->{method}($this{comma}'configure')", f"$DIC->ctrl()->{method}($this->owner,$this->command)")
-    # Send no-cache headers before diagnostic as well, including errors.
-    start=txt.index('        // This admin interface never displays a TOTP secret')
-    end=txt.index("        if (empty($_SERVER['HTTPS'])",start)
-    headers=txt[start:end]
-    txt=txt[:start]+txt[end:]
-    anchor="        try {\n            $configuration = $plugin->configurationState();"
-    txt=txt.replace(anchor,headers+anchor,1)
-    # Diagnostic before configuration checks so a failed integrity check does
-    # not hide the report. No request parameter can change filesystem rights.
-    anchor="        try {\n            $configuration = $plugin->configurationState();"
-    assert txt.count(anchor)==1
-    txt=txt.replace(anchor, """        require_once __DIR__ . '/class.ilMfa10SecurityDiagnostic.php';
-        $content .= ilMfa10SecurityDiagnostic::render($plugin, dirname(__DIR__, 9));
-        $content .= '<p><a class="btn btn-default" href="'.$this->escape($DIC->ctrl()->getLinkTarget($this->owner,$this->command)).'">'
-            . $text('diagnostic_refresh').'</a></p>';
-
-""" + anchor,1)
-    # Diagnostic also available when the core is inconsistent.
-    txt=txt.replace("$this->show('<h2>' . $text('status_title') . '</h2>'", "$this->show($content",1)
-    (target/'classes'/'class.ilMfa10AdminGUI.php').write_text(txt)
+    # The shared controller is now a maintained source rather than a series
+    # of textual edits to the historical configuration GUI.
+    gui=target/'classes'/'class.ilMultiFactorAuthConfigGUI.php'
+    shutil.copyfile(ROOT/'distribution'/'class.ilMfa10AdminGUI.php',target/'classes'/'class.ilMfa10AdminGUI.php')
+    role=target/'classes'/'class.ilMfa10RoleAdmin.php'
+    txt=role.read_text()
+    start=txt.index("        $html = '<h3>'.$t('role_dashboard')")
+    end=txt.index("        if (!$active)",start)
+    txt=txt[:start]+"""        $html = '<h3>'.$t('role_title').'</h3>'.$message.'<p>'.$t('role_scope').'</p>';
+"""+txt[end:]
+    role.write_text(txt)
+    shutil.copytree(ROOT/'distribution'/'css',target/'css')
     gui.write_text("""<?php
 declare(strict_types=1);
 /** @ilCtrl_IsCalledBy ilMultiFactorAuthConfigGUI: ilObjComponentSettingsGUI */

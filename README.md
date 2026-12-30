@@ -158,3 +158,7 @@ Le paquet destiné aux administrateurs est publié séparément dans [ILIAS10-MF
 ### Distribution 1.1.1 (candidat)
 
 Le paquet public [ILIAS10-MFA](https://github.com/vincent-sayah/ILIAS10-MFA) regroupe l'espace de maintenance dans `.mfa/`, permet le cycle Composer sous le compte web non privilégié, ajoute un diagnostic de permissions non bloquant et l'onglet MFA à l'administration native de l'authentification. Voir [qualification 1.1.1](docs/public-distribution-1.1.1.md). Installation vierge uniquement ; l'ancien cycle Python et les anciennes versions restent documentés à titre historique.
+
+### Distribution 1.1.2 (candidat)
+
+Le paquet public [ILIAS10-MFA](https://github.com/vincent-sayah/ILIAS10-MFA) sépare l'administration MFA en cinq sous-onglets natifs, adapte le tableau de diagnostic aux écrans étroits et fournit un script de durcissement limité aux chemins MFA/authentification. Le README public couvre l'installation de A à Z, la clé, la mise à jour depuis la 1.1.1 et la désinstallation. Les six recettes, le runtime et le schéma DB 7 sont inchangés. Voir [qualification 1.1.2](docs/public-distribution-1.1.2.md).
