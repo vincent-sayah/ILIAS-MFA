@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Native lifecycle for the Composer-managed distribution (1.1.0).
+ * Native lifecycle for the Composer-managed distribution (1.1.1).
  *
  * This version deliberately exposes no authentication modes, does not
  * authenticate users through AuthenticationHook. Activation enables the settings UI.
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 1.1.0: no alternate authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 1.1.1: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -131,9 +131,12 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             '/components/ILIAS/Authentication/classes/class.ilAuthSession.php',
             '/components/ILIAS/Init/classes/class.ilStartUpGUI.php',
             '/components/ILIAS/User/classes/Settings/class.ilPersonalSettingsGUI.php',
+            '/components/ILIAS/Authentication/classes/class.ilObjAuthSettingsGUI.php',
         ];
         if ($entries === false || in_array('.mfa-core-patch', $entries, true)
-            || in_array('.mfa-login-runtime', $entries, true)) {
+            || in_array('.mfa-login-runtime', $entries, true)
+            || file_exists($root.'/.mfa/transaction') || is_link($root.'/.mfa/transaction')
+            || file_exists($root.'/.mfa/runtime') || is_link($root.'/.mfa/runtime')) {
             throw new RuntimeException($this->txt('core_restore_required'));
         }
         $recipeFile = dirname(__DIR__) . '/maintenance/recipes.json';
@@ -148,7 +151,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
         }
     }
 
-    /** Only an original core or a verified 1.1.0 deployment permits
+    /** Only an original core or a verified 1.1.1 deployment permits
      * configuration. The active mode permits policy changes; enrollment occurs at login. */
     public function configurationState(): array
     {
@@ -160,16 +163,17 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             // The old pilot or a partial deployment must remain blocked.
         }
         $root = dirname(__DIR__, 9);
-        $runtime = $root . '/.mfa-login-runtime';
+        $runtime = $root . '/.mfa/runtime';
+        // Ownership/mode are reported separately by the advisory diagnostic.
+        // Missing files, links and mismatched contents remain blocking.
         $trusted = static function (string $path, bool $directory): bool {
             $stat = @lstat($path);
-            return is_array($stat) && ($stat['mode'] & 0170000) === ($directory ? 0040000 : 0100000)
-                && $stat['uid'] === 0 && ($stat['mode'] & 0022) === 0
+            return realpath($path) === $path && is_array($stat) && ($stat['mode'] & 0170000) === ($directory ? 0040000 : 0100000)
                 && ($directory || $stat['nlink'] === 1);
         };
         $modeFile = $runtime . '/policy-mode.json';
         $bridge = $runtime . '/bridge.php';
-        if (!$trusted($root, true) || !$trusted($root . '/.mfa-core-patch', true)
+        if (!$trusted($root, true) || !$trusted($root . '/.mfa', true) || !$trusted($root . '/.mfa/transaction', true)
             || !$trusted($runtime, true) || !$trusted($runtime . '/src', true)
             || !$trusted($modeFile, false) || !$trusted($bridge, false)) {
             throw new RuntimeException($this->txt('core_restore_required'));
@@ -185,8 +189,9 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             'components/ILIAS/Authentication/classes/class.ilAuthSession.php',
             'components/ILIAS/Init/classes/class.ilStartUpGUI.php',
             'components/ILIAS/User/classes/Settings/class.ilPersonalSettingsGUI.php',
+            'components/ILIAS/Authentication/classes/class.ilObjAuthSettingsGUI.php',
         ];
-        if (!is_array($mode) || ($mode['schema'] ?? null) !== 5
+        if (!is_array($mode) || ($mode['schema'] ?? null) !== 6
             || !is_int($mode['rescue_user_id'] ?? null) || $mode['rescue_user_id'] <= 0
             || $mode['rescue_user_id'] > 2147483647
             || !is_string($mode['epoch'] ?? null) || preg_match('/\A[0-9a-f]{64}\z/', $mode['epoch']) !== 1
@@ -214,9 +219,11 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             $file = $root . '/' . $path;
             $source = @file_get_contents($file);
             if (!$trusted($file, false) || !is_string($source)
-                || !str_contains($source, str_ends_with($path,'class.ilPersonalSettingsGUI.php')
-                    ? 'MultiFactorAuth 0.6.2: personal settings qualification'
-                    : 'MultiFactorAuth 0.6.1: enrollment qualification')
+                || !str_contains($source, match (basename($path)) {
+                    'class.ilPersonalSettingsGUI.php' => 'MultiFactorAuth 0.6.2: personal settings qualification',
+                    'class.ilObjAuthSettingsGUI.php' => 'MultiFactorAuth 1.1.1: native administration',
+                    default => 'MultiFactorAuth 0.6.1: enrollment qualification',
+                })
                 || (str_ends_with($path,'class.ilStartUpGUI.php')
                     && !str_contains($source,'MultiFactorAuth 0.7.1: rate-limit qualification'))
                 || !is_string($mode['patched'][$path] ?? null)
@@ -303,7 +310,10 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
         if ((int)($row['n'] ?? 0) !== 5) throw new RuntimeException($this->txt('activation_blocked'));
         $key = '/etc/ilias-mfa/master.key';
         $stat = @lstat($key);
-        if (!is_array($stat) || ($stat['mode'] & 0170000) !== 0100000 || $stat['uid'] !== 0
+        $dir = @lstat(dirname($key));
+        if (!is_array($dir) || realpath(dirname($key)) !== dirname($key)
+            || ($dir['mode'] & 0170000) !== 0040000 || $dir['uid'] !== 0 || ($dir['mode'] & 0027) !== 0
+            || realpath($key) !== $key || !is_array($stat) || $stat['nlink'] !== 1 || ($stat['mode'] & 0170000) !== 0100000 || $stat['uid'] !== 0
             || $stat['size'] !== 32 || ($stat['mode'] & 0037) !== 0 || !is_readable($key)) {
             throw new RuntimeException($this->txt('activation_blocked'));
         }

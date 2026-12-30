@@ -1,0 +1,21 @@
+diagnostic_title#:#Diagnostic des permissions et de la sécurité
+diagnostic_refresh#:#Actualiser le diagnostic
+diagnostic_warning#:#Durcissement recommandé (non bloquant)
+diagnostic_ok#:#Aucune faiblesse de droits détectée dans le périmètre contrôlé
+diagnostic_scope#:#Contrôle local des chemins de connexion, du plugin, du runtime, des dépendances et des métadonnées de la clé. Ce contrôle ne constitue pas un audit complet du serveur.
+diagnostic_risk#:#Le MFA reste utilisable si les fichiers ILIAS appartiennent à Apache. Un serveur web compromis pourrait néanmoins modifier le code d’authentification et contourner la protection. Les empreintes détectent des modifications accidentelles, pas un attaquant qui peut aussi modifier leur descripteur.
+diagnostic_issues#:#points à vérifier.
+diagnostic_path#:#Chemin
+diagnostic_owner#:#UID:GID
+diagnostic_mode#:#Droits
+diagnostic_result#:#Résultat
+diagnostic_writable#:#Propriétaire non root ou écriture possible
+diagnostic_structure#:#Chemin absent, lien ou type inattendu
+diagnostic_limit#:#Limite du parcours atteinte
+diagnostic_unreadable#:#Parcours incomplet
+diagnostic_key#:#Clé absente, illisible ou permissions incorrectes (hors répertoire web)
+diagnostic_truncated#:#Les 100 premiers points sont affichés.
+diagnostic_manual#:#Contrôle manuel nécessaire pour les chemins non examinés, le journal privé ou les anomalies. Vérifier les liens et sauvegarder le serveur avant toute correction.
+diagnostic_commands#:#Proposition de commandes à effectuer par root, services arrêtés et sources vérifiées. Ne pas appliquer aux données, caches ou journaux ILIAS. Ces commandes ne sont jamais exécutées par le plugin.
+diagnostic_review_commands#:#Exemples pour examen uniquement : ne pas exécuter tant que les anomalies et les archives privées n’ont pas été contrôlées. Pour le durcissement complet, suivre le README.
+diagnostic_unavailable#:#Diagnostic indisponible ; le résultat du contrôle ne modifie pas les règles MFA.

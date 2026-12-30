@@ -154,3 +154,7 @@ Avant le développement de l'intégration, réaliser un instantané de la VM et 
 ## Distribution publique séparée (1.1.0, candidat)
 
 Le paquet destiné aux administrateurs est publié séparément dans [ILIAS10-MFA](https://github.com/vincent-sayah/ILIAS10-MFA). Le présent dépôt reste l'espace de développement, de tests et de documentation technique. Voir [le générateur et les contrôles du nouveau cycle Composer/PHP](docs/public-distribution-1.1.0.md). Le nouveau cycle doit encore être qualifié sur une installation vierge ; l'ancien cycle 1.0.0 reste disponible pour restaurer les déploiements existants.
+
+### Distribution 1.1.1 (candidat)
+
+Le paquet public [ILIAS10-MFA](https://github.com/vincent-sayah/ILIAS10-MFA) regroupe l'espace de maintenance dans `.mfa/`, permet le cycle Composer sous le compte web non privilégié, ajoute un diagnostic de permissions non bloquant et l'onglet MFA à l'administration native de l'authentification. Voir [qualification 1.1.1](docs/public-distribution-1.1.1.md). Installation vierge uniquement ; l'ancien cycle Python et les anciennes versions restent documentés à titre historique.

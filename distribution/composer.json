@@ -14,7 +14,8 @@
   },
   "config": {
     "allow-plugins": false,
-    "sort-packages": true
+    "sort-packages": true,
+    "vendor-dir": "../../../../../../../../.mfa/dependencies"
   },
   "scripts": {
     "mfa:prepare": "@php maintenance/manage.php prepare",

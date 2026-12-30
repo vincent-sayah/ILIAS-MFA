@@ -1,0 +1,21 @@
+diagnostic_title#:#Permissions and security diagnostic
+diagnostic_refresh#:#Refresh diagnostic
+diagnostic_warning#:#Hardening recommended (not blocking)
+diagnostic_ok#:#No permission weakness detected within the inspected scope
+diagnostic_scope#:#Local checks on authentication paths, plugin, runtime, dependencies and key metadata. This is not a full server security audit.
+diagnostic_risk#:#MFA remains usable when Apache owns the ILIAS files. A compromised web process could nevertheless modify authentication code and bypass MFA. File hashes detect accidental changes, not an attacker who can also change the descriptor.
+diagnostic_issues#:#items to review.
+diagnostic_path#:#Path
+diagnostic_owner#:#UID:GID
+diagnostic_mode#:#Mode
+diagnostic_result#:#Result
+diagnostic_writable#:#Non-root owner or writable path
+diagnostic_structure#:#Missing path, link or unexpected file type
+diagnostic_limit#:#Inventory limit reached
+diagnostic_unreadable#:#Incomplete inventory
+diagnostic_key#:#Key missing, unreadable or incorrect permissions (outside web root)
+diagnostic_truncated#:#The first 100 items are shown.
+diagnostic_manual#:#Manually review uninspected paths, private journals and anomalies. Check links and back up the server before making changes.
+diagnostic_commands#:#Suggested root commands, with services stopped and sources verified. Do not apply to ILIAS data, caches or logs. The plugin never executes these commands.
+diagnostic_review_commands#:#Examples for review only: do not run before checking anomalies and private archives. See the README for full hardening.
+diagnostic_unavailable#:#Diagnostic unavailable; this result does not change MFA policy.

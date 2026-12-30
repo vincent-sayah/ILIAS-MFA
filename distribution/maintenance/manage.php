@@ -5,15 +5,28 @@ try {
     $plugin=dirname(__DIR__); $root=dirname($plugin,8);
     need($plugin===$root.'/public/Customizing/global/plugins/Services/Authentication/AuthenticationHook/MultiFactorAuth','Emplacement du plugin invalide.');
     trusted($plugin,true);
+    if (posix_geteuid()!==0) {
+        $web=envRequired('MFA_WEB_USER','/\A[a-z_][a-z0-9_-]{0,31}\z/');
+        asWeb(['/usr/bin/true'],$web);
+    }
     $action=$argv[1]??''; need($argc===2 && in_array($action,['prepare','restore','status'],true),'Usage : prepare, restore, status.');
     $versionSource=readTrusted($root.'/ilias_version.php');
     need(preg_match_all('/^\s*const\s+ILIAS_VERSION_NUMERIC\s*=\s*"(10\.2|10\.12)"\s*;/m',$versionSource,$match)===1,'Version exacte 10.2 ou 10.12 requise.');
     $version=$match[1][0]; $specs=jsonFile(__DIR__.'/recipes.json')[$version]; $specs['version']=$version;
     foreach ($specs['boundary'] as $p=>$s) matchOriginal(readTrusted($root.'/'.$p),$s,$p);
-    $state=$root.'/.mfa-core-patch'; $runtime=$root.'/.mfa-login-runtime';
+    // Never mix a former PHP/Python transaction with this layout.
+    foreach (['.mfa-core-patch','.mfa-login-runtime'] as $legacy) {
+        need(!exists($root.'/'.$legacy),'Ancienne transaction : utiliser le gestionnaire de sa version.');
+    }
+    $base=$root.'/.mfa';
+    // Composer may have created the dependency parent already.
+    if (!exists($base)) mkdirSafe($base);
+    trusted($base,true);
+    $state=$base.'/transaction'; $runtime=$base.'/runtime';
     // Lock under trusted root; reject links and non-root files before fopen.
-    $lock=$root.'/.mfa-php-lifecycle.lock'; if (!exists($lock)) { $tmp=@fopen($lock,'xb'); if (is_resource($tmp)) { chmod($lock,0600); fclose($tmp); } }
+    $lock=$root.'/.mfa/maintenance.lock'; if (!exists($lock)) { $tmp=@fopen($lock,'xb'); if (is_resource($tmp)) { chmod($lock,0600); fclose($tmp); } }
     trusted($lock,false); $handle=fopen($lock,'rb'); need(is_resource($handle)&&flock($handle,LOCK_EX|LOCK_NB),'Maintenance concurrente.');
+    if (posix_geteuid()!==0) echo "ATTENTION : code détenu par le compte web ; diagnostic de sécurité recommandé.\n";
     if ($action==='status') {
         if (exists($state)) {
             $m=jsonFile($state.'/manifest.json'); $r=checkManifest($root,$specs,$m);
@@ -33,7 +46,8 @@ try {
     $db=envRequired('MFA_DATABASE','/\A[A-Za-z0-9_]{1,64}\z/'); $client=envRequired('MFA_CLIENT_ID','/\A[A-Za-z0-9_-]{1,64}\z/');
     $web=envRequired('MFA_WEB_USER','/\A[a-z_][a-z0-9_-]{0,31}\z/'); $id=envRequired('MFA_RESCUE_USER_ID','/\A[1-9][0-9]{0,9}\z/'); $uid=(int)$id;
     need($uid<=2147483647 && $web!=='root','Compte de secours ou PHP-FPM invalide.');
-    $epoch=bin2hex(random_bytes(32)); $m=['format'=>'mfa-php-110','version'=>$version,'rescue'=>$uid,'epoch'=>$epoch,'files'=>[]]; $patches=[];
+    prepareKey($web);
+    $epoch=bin2hex(random_bytes(32)); $m=['format'=>'mfa-php-111','version'=>$version,'rescue'=>$uid,'epoch'=>$epoch,'files'=>[]]; $patches=[];
     foreach ($specs['files'] as $p=>$spec) {
         $path=$root.'/'.$p; $b=readTrusted($path); matchOriginal($b,$spec,$p); $patches[$p]=patchBytes($b,$spec,$uid,$epoch);
         $m['files'][$p]=['original'=>$spec['sha256'],'patched'=>hash('sha256',$patches[$p]),'metadata'=>metadata($path)];
@@ -42,10 +56,13 @@ try {
     // Composer must not inherit the plugin's external dependency path.
     putenv('COMPOSER_VENDOR_DIR'); putenv('COMPOSER'); putenv('COMPOSER_ALLOW_SUPERUSER=1');
     $composer=is_executable('/usr/local/bin/composer')?'/usr/local/bin/composer':'/usr/bin/composer';
-    echo run([$composer,'dump-autoload','--no-interaction'],$root);
-    $identity=dbPreflight($root,$plugin,$db,$client,$web,$uid); prepareKey($web);
-    $stage=$root.'/.mfa-prepare-'.bin2hex(random_bytes(16)); mkdirSafe($stage,0700); mkdirSafe($stage.'/journal',0700);
-    $mode=['schema'=>5,'rescue_user_id'=>$uid,'epoch'=>$epoch,'client'=>$client,'database'=>$db,'database_identity'=>$identity,'patched'=>[]]; $i=0;
+    // Do not execute ILIAS's Composer hooks or native autoload code as root:
+    // the rest of ILIAS may intentionally belong to the web account.
+    // Native artifacts need their usual deployment write permissions.
+    echo run(asWeb([$composer,'dump-autoload','--no-interaction'],$web),$root);
+    $identity=dbPreflight($root,$plugin,$db,$client,$web,$uid);
+    $stage=$root.'/.mfa/stage-'.bin2hex(random_bytes(16)); mkdirSafe($stage,0700); mkdirSafe($stage.'/journal',0700);
+    $mode=['schema'=>6,'rescue_user_id'=>$uid,'epoch'=>$epoch,'client'=>$client,'database'=>$db,'database_identity'=>$identity,'patched'=>[]]; $i=0;
     foreach ($m['files'] as $p=>$item) {
         exactCopy($root.'/'.$p,$stage.'/journal/'.$i.'.bak');
         $candidate=$stage.'/'.$i.'.php'; writeNew($candidate,$patches[$p]); lint($candidate); $mode['patched'][$p]=$item['patched']; $i++;
@@ -53,9 +70,10 @@ try {
     stageRuntime($root,$plugin,$stage.'/runtime',$mode);
     writeNew($stage.'/journal/manifest.json',json_encode($m,JSON_THROW_ON_ERROR),0600);
     syncPath($stage.'/journal'); syncPath($stage);
-    need(rename($stage.'/journal',$state),'Publication du journal échouée.'); syncPath($root);
+    need(rename($stage.'/journal',$state),'Publication du journal échouée.'); syncPath($base);
     try {
-        need(rename($stage.'/runtime',$runtime),'Publication du runtime échouée.'); syncPath($root);
+        need(rename($stage.'/runtime',$runtime),'Publication du runtime échouée.'); syncPath($base);
+        echo run(asWeb([PHP_BINARY,'-r','require $argv[1]."/vendor/composer/vendor/autoload.php"; require $argv[2]."/personal.php"; if (!class_exists("ilMfa61Bridge",false)||!class_exists("ilMfa62Personal",false)) exit(2); echo "OK : runtime et autoloader natif.\n";','--',$root,$runtime],$web),$root);
         $r=checkManifest($root,$specs,$m);
         foreach ($r as $p=>$v) substitute($v['backup'],$root.'/'.$p,$m['files'][$p]['patched'],$patches[$p]);
         foreach (checkManifest($root,$specs,$m) as $v) need($v['state']==='patched','Correctif incomplet.');

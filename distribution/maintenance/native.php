@@ -14,12 +14,14 @@ function mfaLifecycleRequire(bool $ok, string $reason): void
 
 mfaLifecycleRequire(PHP_SAPI === 'cli' && function_exists('posix_geteuid')
     && posix_geteuid() !== 0, 'cli_non_root_required');
-mfaLifecycleRequire($argc === 6, 'invalid_arguments');
+mfaLifecycleRequire(in_array($argc,[6,7],true), 'invalid_arguments');
 [, $action, $root, $client, $database, $identity] = $argv;
-mfaLifecycleRequire($action === 'status'
+$preflight=$action==='preflight';
+$rescue=$argv[6]??'';
+mfaLifecycleRequire((($preflight && $argc===7 && $identity==='auto' && preg_match('/\A[1-9][0-9]{0,9}\z/',$rescue)===1 && (int)$rescue<=2147483647)
+    || ($action==='status' && $argc===6 && preg_match('/\A[0-9a-f]{64}\z/',$identity)===1))
     && preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $client) === 1
     && preg_match('/\A[A-Za-z0-9_]{1,64}\z/', $database) === 1
-    && preg_match('/\A[0-9a-f]{64}\z/', $identity) === 1
     && realpath($root) === $root && is_dir($root), 'invalid_target');
 try {
     chdir($root);
@@ -47,7 +49,8 @@ try {
         "SELECT DATABASE() AS db_name, SHA2(CONCAT_WS('|',DATABASE(),@@hostname,@@port,@@server_id,@@socket),256) AS server_identity"
     ));
     mfaLifecycleRequire(is_array($row) && $row['db_name'] === $database
-        && hash_equals($identity, (string) $row['server_identity']), 'database_mismatch');
+        && preg_match('/\A[0-9a-f]{64}\z/',(string)$row['server_identity'])===1
+        && ($preflight || hash_equals($identity, (string) $row['server_identity'])), 'database_mismatch');
     $repo = $DIC['component.repository'];
     $id = 'mfa10';
     $path = $root . '/public/Customizing/global/plugins/Services/Authentication/AuthenticationHook/MultiFactorAuth';
@@ -65,6 +68,25 @@ try {
         $summary['current'] = $info->getCurrentVersion() !== null ? (string) $info->getCurrentVersion() : null;
         $summary['available'] = (string) $info->getAvailableVersion();
         $summary['db_version'] = $info->getCurrentDBVersion();
+    }
+    if ($preflight) {
+        $uid=(int)$rescue;
+        $local="(BINARY u.auth_mode='local' OR (BINARY u.auth_mode='default' AND EXISTS (SELECT 1 FROM settings s WHERE s.module='common' AND s.keyword='auth_mode' AND s.value='1')))";
+        $nonanon="NOT EXISTS (SELECT 1 FROM settings s WHERE s.module='common' AND s.keyword='anonymous_user_id' AND u.usr_id=CAST(s.value AS UNSIGNED))";
+        $admin="EXISTS (SELECT 1 FROM rbac_ua ua INNER JOIN settings s ON s.module='common' AND s.keyword='system_role_id' AND ua.rol_id=CAST(s.value AS UNSIGNED) WHERE ua.usr_id=u.usr_id)";
+        $names="'auth_authhk_mfa10_totp','auth_authhk_mfa10_policy','auth_authhk_mfa10_login_chal','auth_authhk_mfa10_login_attempt','auth_authhk_mfa10_audit'";
+        $queries=[
+            ["SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ($names)",0],
+            ["SELECT COUNT(*) AS n FROM settings WHERE module='common' AND keyword IN ('system_role_id','anonymous_user_id')",2],
+            ["SELECT COUNT(*) AS n FROM usr_data u WHERE usr_id=$uid AND active=1 AND $local AND $nonanon AND $admin",1],
+            ["SELECT COUNT(*) AS n FROM usr_data u WHERE u.active=1 AND $nonanon AND NOT COALESCE($local,0)",0],
+        ];
+        foreach ($queries as [$query,$expected]) {
+            $count=$db->fetchAssoc($db->query($query));
+            mfaLifecycleRequire(is_array($count) && isset($count['n']) && (int)$count['n']===$expected,'fresh_local_rescue_preflight_failed');
+        }
+        $summary['database_identity']=(string)$row['server_identity'];
+        $summary['preflight']=true;
     }
     echo "MFA_LIFECYCLE_JSON " . json_encode($summary, JSON_THROW_ON_ERROR) . "\n";
 } catch (Throwable $e) {
