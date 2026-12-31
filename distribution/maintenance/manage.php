@@ -31,7 +31,7 @@ try {
         if (exists($state)) {
             $m=jsonFile($state.'/manifest.json'); $r=checkManifest($root,$specs,$m);
             foreach ($r as $p=>$v) echo $v['state'].' '.$p."\n";
-            if (exists($runtime)) { verifyRuntime($runtime,$m); echo "Runtime présent, inventaire vérifié.\n"; }
+            if (exists($runtime)) { verifyRuntime($runtime,$m); echo "Runtime présent, inventaire vérifié.\n"; echo $m['rescue']===0 ? "Aucune exemption de compte.\n" : "Exemption présente (ancienne version ou installation initiale) : finalisation obligatoire.\n"; }
             else echo "Runtime absent : restaurer avant tout démarrage.\n";
         } else {
             need(!exists($runtime),'Runtime orphelin.'); foreach ($specs['files'] as $p=>$s) matchOriginal(readTrusted($root.'/'.$p),$s,$p);
@@ -46,23 +46,24 @@ try {
     $db=envRequired('MFA_DATABASE','/\A[A-Za-z0-9_]{1,64}\z/'); $client=envRequired('MFA_CLIENT_ID','/\A[A-Za-z0-9_-]{1,64}\z/');
     $web=envRequired('MFA_WEB_USER','/\A[a-z_][a-z0-9_-]{0,31}\z/'); $id=envRequired('MFA_RESCUE_USER_ID','/\A[1-9][0-9]{0,9}\z/'); $uid=(int)$id;
     need($uid<=2147483647 && $web!=='root','Compte de secours ou PHP-FPM invalide.');
-    prepareKey($web);
-    $epoch=bin2hex(random_bytes(32)); $m=['format'=>'mfa-php-111','version'=>$version,'rescue'=>$uid,'epoch'=>$epoch,'files'=>[]]; $patches=[];
+    // Before any new journal or key, validate native registration and DB.
+    // The setup account is used only while a brand-new plugin is being installed.
+    // An installed, active plugin always receives the non-account sentinel 0.
+    putenv('COMPOSER_VENDOR_DIR'); putenv('COMPOSER'); putenv('COMPOSER_ALLOW_SUPERUSER=1');
+    $composer=is_executable('/usr/local/bin/composer')?'/usr/local/bin/composer':'/usr/bin/composer';
+    rebuildNative($root,$composer,$web);
+    trusted($plugin,true);
+    $info=dbPreflight($root,$plugin,$db,$client,$web,$uid);
+    $identity=$info['database_identity'];
+    prepareKey($web,$info['fresh']);
+    $uid=$info['fresh']?$uid:0;
+    $epoch=bin2hex(random_bytes(32)); $m=['format'=>'mfa-php-120','version'=>$version,'rescue'=>$uid,'epoch'=>$epoch,'files'=>[]]; $patches=[];
     foreach ($specs['files'] as $p=>$spec) {
         $path=$root.'/'.$p; $b=readTrusted($path); matchOriginal($b,$spec,$p); $patches[$p]=patchBytes($b,$spec,$uid,$epoch);
         $m['files'][$p]=['original'=>$spec['sha256'],'patched'=>hash('sha256',$patches[$p]),'metadata'=>metadata($path)];
     }
-    // Rebuild ILIAS artifacts before applying the integration, as in 1.0.0.
-    // Composer must not inherit the plugin's external dependency path.
-    putenv('COMPOSER_VENDOR_DIR'); putenv('COMPOSER'); putenv('COMPOSER_ALLOW_SUPERUSER=1');
-    $composer=is_executable('/usr/local/bin/composer')?'/usr/local/bin/composer':'/usr/bin/composer';
-    // Do not execute ILIAS's Composer hooks or native autoload code as root:
-    // the rest of ILIAS may intentionally belong to the web account.
-    // Native artifacts need their usual deployment write permissions.
-    echo run(asWeb([$composer,'dump-autoload','--no-interaction'],$web),$root);
-    $identity=dbPreflight($root,$plugin,$db,$client,$web,$uid);
     $stage=$root.'/.mfa/stage-'.bin2hex(random_bytes(16)); mkdirSafe($stage,0700); mkdirSafe($stage.'/journal',0700);
-    $mode=['schema'=>6,'rescue_user_id'=>$uid,'epoch'=>$epoch,'client'=>$client,'database'=>$db,'database_identity'=>$identity,'patched'=>[]]; $i=0;
+    $mode=['schema'=>7,'rescue_user_id'=>$uid,'epoch'=>$epoch,'client'=>$client,'database'=>$db,'database_identity'=>$identity,'patched'=>[]]; $i=0;
     foreach ($m['files'] as $p=>$item) {
         exactCopy($root.'/'.$p,$stage.'/journal/'.$i.'.bak');
         $candidate=$stage.'/'.$i.'.php'; writeNew($candidate,$patches[$p]); lint($candidate); $mode['patched'][$p]=$item['patched']; $i++;
@@ -79,7 +80,7 @@ try {
         foreach (checkManifest($root,$specs,$m) as $v) need($v['state']==='patched','Correctif incomplet.');
         verifyRuntime($runtime,$m);
         for ($i=0;$i<count($patches);$i++) unlink($stage.'/'.$i.'.php'); rmdir($stage);
-        echo "ILIAS $version : raccord préparé et vérifié. Démarrez en maintenance isolée, connectez le secours, installez puis activez MultiFactorAuth dans ILIAS.\n";
+        echo $uid===0 ? "ILIAS $version : raccord vérifié, aucune exemption de compte.\n" : "ILIAS $version : raccord initial vérifié. Installez et activez sous accès isolé, puis restaurez et préparez de nouveau avant toute configuration MFA.\n";
     } catch (Throwable $e) {
         fwrite(STDERR,"Application interrompue ; restauration tentée.\n"); restoreCore($root,$specs); throw $e;
     }

@@ -33,7 +33,7 @@ pilot_manual_toggle#:#I cannot scan the QR code: enter the key manually
 pilot_qr_confidential#:#Do not share the QR code or a screenshot of this page containing the secret.
 core_restore_required#:#The ILIAS core could not be verified as restored. Run the plugin maintenance restore command, verify the result, then retry update or uninstall.
 pilot_target_label#:#Selected account
-pilot_target_unavailable#:#Account not found or ineligible: only active non-administrator local accounts are allowed.
+pilot_target_unavailable#:#Account not found or ineligible: only active local accounts are allowed, including root and administrators.
 login_maintenance_active#:#Missing, old or inconsistent integration: configuration is blocked until verified restoration.
 policy_users#:#User management
 policy_login_label#:#ILIAS login
@@ -55,7 +55,7 @@ policy_reset_blocked#:#Remove the planned MFA requirement before deleting this f
 policy_live#:#1.0.0 integration applied: individual policies take effect at login and session resume.
 policy_preparation#:#Original core: policies are stored but not enforced at login.
 policy_active_label#:#Mandatory MFA
-policy_rescue_label#:#Recovery account excluded from integration
+policy_rescue_label#:#Temporary installation account
 policy_factor_maintenance#:#Users enroll themselves at login; resetting a factor requires administrator identity verification.
 policy_confirm_live#:#I confirm this MFA policy change. It may invalidate an existing session.
 policy_enable_live#:#Require MFA
@@ -113,10 +113,10 @@ role_count_optional#:#Factor recorded, MFA not required
 role_clock#:#Server time
 role_clock_note#:#Compare with a reliable clock. NTP synchronization cannot be certified here; run the maintenance diagnostic.
 role_title#:#Manage MFA requirements for current role members
-role_scope#:#One-time operation on direct assignments, maximum 100 members. Later membership changes are not automatic. No factor or recovery code is removed.
+role_scope#:#One-time operation on direct assignments, maximum 100 members. Later membership changes are not automatic. No factor or recovery code is removed. Administrator roles are included.
 role_inactive#:#Login integration inactive: no bulk operation allowed.
 role_action#:#Planned action
-role_member_excluded#:#Excluded: administration or reserved account
+role_member_excluded#:#Excluded: anonymous or reserved account
 role_member_inactive#:#Excluded: inactive or missing account
 role_member_external#:#Excluded: non-local authentication
 role_member_inconsistent#:#Inconsistent: individual review required
@@ -145,3 +145,8 @@ role_member_optional#:#MFA already optional: unchanged
 role_disable_warning#:#Affected accounts will be able to sign in using only their password. This changes individual policies, including policies imposed individually or via another role. No factor or recovery code is removed. Pending enrollment authorizations will be cancelled.
 role_confirm_disable#:#I confirm removal of the MFA requirement for the accounts shown in this preview.
 role_apply_disable#:#Confirm disabling mandatory MFA
+
+policy_all_local_accounts#:#All active local accounts can be protected, including root and system administrators. No account is exempt.
+policy_self_protection#:#You can strengthen your own account. To remove your requirement or reset your factor, use another administrator or the offline emergency procedure.
+role_member_excluded_self#:#Your own account: removal requires another administrator
+audit_event_offline_recovery#:#Offline emergency recovery (system maintenance)

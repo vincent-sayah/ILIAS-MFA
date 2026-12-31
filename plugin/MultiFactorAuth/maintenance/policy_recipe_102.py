@@ -191,7 +191,7 @@ def gui(source):
 
 
 def recipe(rescue_uid, epoch):
-    require(type(rescue_uid) is int and 0 < rescue_uid <= 2147483647, 'Compte de secours invalide.')
+    require(type(rescue_uid) is int and 0 <= rescue_uid <= 2147483647, 'Compte de secours invalide.')
     require(isinstance(epoch, str) and re.fullmatch(r'[0-9a-f]{64}', epoch), 'Génération invalide.')
 
     def transform(function):

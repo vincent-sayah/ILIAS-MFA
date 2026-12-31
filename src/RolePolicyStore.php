@@ -43,8 +43,8 @@ final class RolePolicyStore
     {
         if (strlen($search) > 255) throw new RuntimeException('Invalid search.');
         return $this->rows("SELECT obj_id,title FROM object_data WHERE type='role'"
-            . ' AND obj_id<>%s AND (%s=\'\' OR LOCATE(%s,title)>0) ORDER BY title,obj_id LIMIT 51',
-            ['integer','text','text'],[$this->systemRole,$search,$search]);
+            . ' AND (%s=0 OR obj_id<>%s) AND (%s=\'\' OR LOCATE(%s,title)>0) ORDER BY title,obj_id LIMIT 51',
+            ['integer','integer','text','text'],[$this->rescue,$this->systemRole,$search,$search]);
     }
 
     /** Counts recorded account states, not proof of working authentication. */
@@ -74,7 +74,7 @@ final class RolePolicyStore
         }
         if (($s['system_role_id'] ?? '') !== (string)$this->systemRole
             || ($s['anonymous_user_id'] ?? '') !== (string)$this->anonymous
-            || !isset($s['auth_mode']) || $this->rescue <= 0 || $this->actor <= 0
+            || !isset($s['auth_mode']) || $this->rescue < 0 || $this->actor <= 0
             || $this->actor === $this->anonymous || $this->systemRole <= 0) {
             throw new RuntimeException('Native settings changed.');
         }
@@ -86,7 +86,7 @@ final class RolePolicyStore
         if (!in_array($operation, ['enable','disable'], true) || ($operation === 'disable' && $authorize)) {
             throw new RuntimeException('Invalid role operation.');
         }
-        if ($role <= 0 || $role === $this->systemRole) throw new RuntimeException('Invalid role.');
+        if ($role <= 0 || ($this->rescue > 0 && $role === $this->systemRole)) throw new RuntimeException('Invalid role.');
         $lock = $locking ? ' FOR UPDATE' : '';
         $settings = $this->settings($lock);
         $this->one('SELECT usr_id FROM rbac_ua WHERE rol_id=%s AND usr_id=%s'.$lock,
@@ -117,8 +117,9 @@ final class RolePolicyStore
             $required = (int)$r['mfa_required'] === 1;
             $setup = (int)$r['setup_allowed'] === 1;
             $action = match (true) {
-                in_array($uid,[$this->actor,$this->rescue,$this->anonymous],true),
-                    $r['admin_id'] !== null => 'excluded',
+                $uid === $this->anonymous,
+                    $this->rescue > 0 && (in_array($uid,[$this->actor,$this->rescue],true) || $r['admin_id'] !== null) => 'excluded',
+                $operation === 'disable' && $uid === $this->actor => 'excluded_self',
                 !is_string($r['login']) || $r['login'] === '', (int)$r['active'] !== 1 => 'inactive',
                 $r['auth_mode'] !== 'local' && !($r['auth_mode'] === 'default' && $settings['auth_mode'] === '1') => 'external',
                 $setup && (!$required || $factor), $required && !$factor && !$setup => 'inconsistent',

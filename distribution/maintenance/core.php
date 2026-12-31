@@ -131,27 +131,55 @@ function servicesStopped(): void {
         need(in_array(trim(run(['/usr/bin/systemctl','show','-p','ActiveState','--value',$s])),['inactive','failed'],true),'Arrêter le service '.$s.' avant la maintenance.');
     }
 }
-function prepareKey(string $web): void {
+/** Native asset rebuild in maintenance. Grant only the immediate public
+ * directory temporary group write, then restore its original mode. */
+function rebuildNative(string $root,string $composer,string $web): void {
+    $public=$root.'/public'; $stat=trusted($public,true);
+    $mode=$stat['mode']&07777;
+    $temporary=posix_geteuid()===0 && $stat['uid']===0;
+    if ($temporary) {
+        $account=posix_getpwnam($web); $group=posix_getgrnam($web);
+        need(is_array($account)&&is_array($group)&&$stat['gid']===$group['gid']&&$mode===0755,
+            'Public durci : groupe web et mode 0755 requis pour le build natif.');
+        // Refuse to open this ancestor while other web-account processes run.
+        foreach (glob('/proc/[0-9]*/status')?:[] as $proc) {
+            $status=@file_get_contents($proc);
+            if (is_string($status)&&preg_match('/^Uid:\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/m',$status,$uids)===1)
+                need(!in_array((string)$account['uid'],array_slice($uids,1),true),'Arrêter les tâches et processus du compte web avant le build.');
+        }
+        need(chmod($public,0775),'Droit de build temporaire refusé.');
+    }
+    try { echo run(asWeb([$composer,'dump-autoload','--no-interaction'],$web),$root); }
+    finally {
+        if ($temporary) {
+            need(chmod($public,$mode),'Rétablissement des droits public impossible.');
+            trusted($public,true);
+        }
+    }
+}
+function prepareKey(string $web,bool $fresh): void {
     $g=posix_getgrnam($web); need(is_array($g),'Groupe PHP-FPM introuvable.');
     $dir='/etc/ilias-mfa'; $key=$dir.'/master.key';
-    if (!exists($dir)) { need(posix_geteuid()===0,'Faire provisionner /etc/ilias-mfa/master.key par root avant Composer.'); mkdirSafe($dir,0750); need(chgrp($dir,$g['gid']),'Groupe de la clé.'); }
+    if (!exists($dir)) { need($fresh,'Répertoire de clé manquant sur installation existante.'); need(posix_geteuid()===0,'Faire provisionner /etc/ilias-mfa/master.key par root avant Composer.'); mkdirSafe($dir,0750); need(chgrp($dir,$g['gid']),'Groupe de la clé.'); }
     $d=trusted($dir,true); need($d['uid']===0 && ($d['mode']&0027)===0,'Répertoire de clé trop ouvert.');
-    if (!exists($key)) { need(posix_geteuid()===0,'Faire provisionner /etc/ilias-mfa/master.key par root avant Composer.'); writeNew($key,random_bytes(32),0640); need(chgrp($key,$g['gid']),'Groupe de la clé.'); syncPath($key); }
+    if (!exists($key)) { need($fresh,'Clé manquante sur installation existante : restaurer la clé originale.'); need(posix_geteuid()===0,'Faire provisionner /etc/ilias-mfa/master.key par root avant Composer.'); writeNew($key,random_bytes(32),0640); need(chgrp($key,$g['gid']),'Groupe de la clé.'); syncPath($key); }
     $s=trusted($key,false); need($s['uid']===0 && $s['size']===32 && ($s['mode']&0037)===0,'Clé invalide ou permissions incorrectes.');
     run(asWeb(['/usr/bin/test','-r',$key],$web));
     echo "OK : clé présente, lisible par PHP-FPM, contenu non affiché.\n";
 }
-function dbPreflight(string $root,string $plugin,string $db,string $client,string $web,int $uid): string {
+function dbPreflight(string $root,string $plugin,string $db,string $client,string $web,int $uid): array {
     $out=run(asWeb([PHP_BINARY,$plugin.'/maintenance/native.php','preflight',$root,$client,$db,'auto',(string)$uid],$web),$root);
     need(preg_match('/^MFA_LIFECYCLE_JSON (.+)$/m',$out,$match)===1,'ILIAS : état natif non lu.');
     $info=json_decode($match[1],true,16,JSON_THROW_ON_ERROR);
     $identity=$info['database_identity']??null;
     need(is_string($identity) && preg_match('/\A[0-9a-f]{64}\z/',$identity)===1
-        && $info['known']===true && $info['installed']===false && $info['activated']===false
-        && $info['available']==='1.1.3' && ($info['preflight']??false)===true,
-        'Le plugin doit être découvert mais jamais installé. Vérifiez aussi l’état natif (désinstallez l’ancienne déclaration via ILIAS).');
-    echo "OK : ILIAS mono-client, base locale, compte de secours et installation vierge.\n";
-    return $identity;
+        && $info['known']===true && $info['available']==='1.2.0' && ($info['preflight']??false)===true
+        && ( ($info['installed']===false && $info['activated']===false && $info['current']===null && $info['fresh']===true)
+            || ($info['installed']===true && $info['activated']===true && in_array($info['current'],['1.1.3','1.2.0'],true)
+                && (int)$info['db_version']===7 && $info['fresh']===false)),
+        'Installation native non qualifiée : version 1.1.3 ou 1.2.0 active DB 7, ou installation vierge.');
+    echo $info['fresh'] ? "OK : installation vierge ; compte d’installation temporaire.\n" : "OK : installation existante ; aucune exemption MFA.\n";
+    return $info;
 }
 function stageRuntime(string $root,string $plugin,string $runtime,array $mode): void {
     mkdirSafe($runtime);
@@ -181,8 +209,8 @@ function stageRuntime(string $root,string $plugin,string $runtime,array $mode): 
 
 }
 function checkManifest(string $root,array $specs,array $m): array {
-    need(($m['format']??null)==='mfa-php-111' && ($m['version']??null)===$specs['version'] && isset($m['files'],$m['rescue'],$m['epoch'])
-        && is_int($m['rescue']) && $m['rescue']>0 && $m['rescue']<=2147483647 && is_string($m['epoch']) && preg_match('/\A[0-9a-f]{64}\z/',$m['epoch'])===1
+    need(in_array(($m['format']??null),['mfa-php-111','mfa-php-120'],true) && ($m['version']??null)===$specs['version'] && isset($m['files'],$m['rescue'],$m['epoch'])
+        && is_int($m['rescue']) && $m['rescue']>=($m['format']==='mfa-php-111'?1:0) && $m['rescue']<=2147483647 && is_string($m['epoch']) && preg_match('/\A[0-9a-f]{64}\z/',$m['epoch'])===1
         && array_keys($m['files'])===array_keys($specs['files']),'Transaction inconnue : utiliser le gestionnaire d’origine.');
     $results=[]; $i=0;
     foreach ($specs['files'] as $relative=>$spec) {
@@ -198,7 +226,7 @@ function checkManifest(string $root,array $specs,array $m): array {
 function verifyRuntime(string $runtime,array $m): void {
     $mode=jsonFile($runtime.'/policy-mode.json');
     $hashes=[]; foreach ($m['files'] as $p=>$v) $hashes[$p]=$v['patched'];
-    need(($mode['schema']??null)===6 && ($mode['rescue_user_id']??null)===$m['rescue']
+    need(($mode['schema']??null)===($m['format']==='mfa-php-111'?6:7) && ($mode['rescue_user_id']??null)===$m['rescue']
         && ($mode['epoch']??null)===$m['epoch'] && ($mode['patched']??null)===$hashes
         && ($mode['runtime_tree_sha256']??null)===digestTree($runtime),'Descripteur ou runtime incohérent.');
 }

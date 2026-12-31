@@ -167,3 +167,7 @@ Le paquet public [ILIAS10-MFA](https://github.com/vincent-sayah/ILIAS10-MFA) sé
 ### Distribution 1.1.3 (candidat)
 
 Nouvelle opération collective de retrait de l'obligation MFA dans Gestion par rôle, avec aperçu, avertissement explicite, confirmation, révision de politique et audit transactionnel. Conservation des facteurs, codes, quotas, du runtime, des recettes et de la DB 7. Le script de durcissement identifie aussi ilServer et les processus restants. Voir [qualification 1.1.3](docs/public-distribution-1.1.3.md).
+
+### Distribution 1.2.0 (candidat)
+
+Activation MFA pour tous les comptes locaux actifs, y compris root et administrateurs système. Le rôle système est disponible dans les opérations collectives. Plus d'exemption persistante après finalisation ; le compte initial ne sert qu'à installer les tables sur une installation vierge. Raccord et runtime régénérés, DB 7 et données conservées. Voir [qualification 1.2.0](docs/public-distribution-1.2.0.md).

@@ -33,7 +33,7 @@ pilot_manual_toggle#:#Je ne peux pas scanner le QR code : saisir la clé manuell
 pilot_qr_confidential#:#Ne partagez ni le QR code ni une capture de cette page contenant le secret.
 core_restore_required#:#Le cœur ILIAS n’a pas pu être reconnu comme restauré. Exécutez la commande de maintenance restore du plugin, vérifiez son résultat, puis relancez la mise à jour ou la désinstallation.
 pilot_target_label#:#Compte sélectionné
-pilot_target_unavailable#:#Compte introuvable ou non éligible : seuls les comptes locaux actifs non administrateurs sont autorisés.
+pilot_target_unavailable#:#Compte introuvable ou non éligible : seuls les comptes locaux actifs sont autorisés ; les administrateurs et root sont inclus.
 login_maintenance_active#:#Raccord absent, ancien ou incohérent : la configuration est bloquée jusqu’à la restauration vérifiée.
 policy_users#:#Gestion des utilisateurs
 policy_login_label#:#Identifiant ILIAS
@@ -55,7 +55,7 @@ policy_reset_blocked#:#Retirez d’abord l’obligation MFA prévue avant de sup
 policy_live#:#Raccord 1.0.0 appliqué : les politiques individuelles sont effectives lors de la connexion et de la reprise de session.
 policy_preparation#:#Cœur original : les politiques sont enregistrées mais ne sont pas appliquées à la connexion.
 policy_active_label#:#MFA obligatoire
-policy_rescue_label#:#Compte de secours exclu du raccord
+policy_rescue_label#:#Compte temporaire d’installation
 policy_factor_maintenance#:#Les utilisateurs s’enrôlent eux-mêmes à la connexion ; la réinitialisation est réservée à l’administrateur après vérification de l’identité.
 policy_confirm_live#:#Je confirme cette modification de la politique MFA. Elle peut invalider une session en cours.
 policy_enable_live#:#Rendre le MFA obligatoire
@@ -113,10 +113,10 @@ role_count_optional#:#Facteur enregistré, MFA non obligatoire
 role_clock#:#Heure du serveur
 role_clock_note#:#Comparer à une horloge fiable. La synchronisation NTP ne peut pas être certifiée ici ; exécuter le diagnostic de maintenance.
 role_title#:#Gérer l’obligation MFA des membres actuels d’un rôle
-role_scope#:#Opération ponctuelle sur les affectations directes, 100 membres au maximum. Aucun changement automatique lors des affectations ultérieures. Aucun facteur ni code de récupération n’est supprimé.
+role_scope#:#Opération ponctuelle sur les affectations directes, 100 membres au maximum. Aucun changement automatique lors des affectations ultérieures. Aucun facteur ni code de récupération n’est supprimé. Les rôles administrateur sont inclus.
 role_inactive#:#Raccord de connexion inactif : aucune opération collective autorisée.
 role_action#:#Action prévue
-role_member_excluded#:#Exclu : administration ou compte réservé
+role_member_excluded#:#Exclu : compte anonyme ou réservé
 role_member_inactive#:#Exclu : compte inactif ou absent
 role_member_external#:#Exclu : authentification non locale
 role_member_inconsistent#:#Incohérence : traitement individuel nécessaire
@@ -145,3 +145,8 @@ role_member_optional#:#MFA déjà non obligatoire : inchangé
 role_disable_warning#:#Les comptes concernés pourront se connecter avec leur seul mot de passe. L’opération modifie les politiques individuelles, y compris si elles ont été imposées individuellement ou via un autre rôle. Aucun facteur ni code de récupération n’est supprimé. Les enrôlements en attente seront annulés.
 role_confirm_disable#:#Je confirme le retrait de l’obligation MFA pour les comptes indiqués dans cet aperçu.
 role_apply_disable#:#Confirmer la désactivation de l’obligation MFA
+
+policy_all_local_accounts#:#Tous les comptes locaux actifs peuvent être protégés, y compris root et les administrateurs système. Aucun compte n’est exempté.
+policy_self_protection#:#Vous pouvez renforcer votre propre compte. Pour retirer votre obligation ou réinitialiser votre facteur, utilisez un autre administrateur ou la procédure de récupération hors ligne.
+role_member_excluded_self#:#Votre propre compte : retrait réservé à un autre administrateur
+audit_event_offline_recovery#:#Récupération d’urgence hors ligne (maintenance système)

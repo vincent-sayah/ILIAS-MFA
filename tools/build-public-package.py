@@ -102,7 +102,7 @@ def data(references):
                     hunks.append({'offset': offsets[a], 'length': offsets[b]-offsets[a], 'text': new})
             # Independently apply the portable byte-offset representation with
             # several inputs, comparing to the already qualified recipe.
-            for uid, epoch in [(UID, EPOCH), (6, '0'*64), (343,'1'*64), (2147483647,'a'*64)]:
+            for uid, epoch in [(UID, EPOCH), (6, '0'*64), (343,'1'*64), (2147483647,'a'*64), (0,'b'*64)]:
                 expected = next(s for s in portable_specs(version, recipe, uid,epoch) if s.path == spec.path).replacement(original)
                 actual = original
                 for h in reversed(hunks):
@@ -135,14 +135,18 @@ def main():
             anchor="        return defined('CLIENT_ID')"
             assert content.count(anchor)==1
             content=content.replace(anchor,"        $repo = $DIC['component.repository'];\n        if (!$repo->hasPluginId('mfa10') || !$repo->getPluginById('mfa10')->isActivated()) return false;\n"+anchor,1)
+            content=content.replace("        return defined('CLIENT_ID')", "        return $rescue === 0 && defined('CLIENT_ID')",1)
+            content=content.replace("            && !$DIC->rbac()->review()->isAssigned($uid,(int) SYSTEM_ROLE_ID)\n", "",1)
+            content=content.replace("    /** No ID supplied by the browser. Exclude every system administrator,\n     * the rescue identity, anonymous, inactive and external-auth accounts. */", "    /** All active local accounts after bootstrap finalization; identity is server-side. */",1)
+
         (target/'maintenance'/'runtime'/(name+'.php.txt')).write_text(content)
     (target/'maintenance'/'recipes.json').write_text(json.dumps(data(a.references),ensure_ascii=False,indent=2)+'\n')
     shutil.copyfile(ROOT/'distribution'/'class.ilMultiFactorAuthPlugin.php',target/'classes'/'class.ilMultiFactorAuthPlugin.php')
     shutil.copyfile(ROOT/'distribution'/'plugin.php',target/'plugin.php')
     for lang in ('fr','en'):
-        path=target/'lang'/('ilias_'+lang+'.lang'); txt=path.read_text().replace('1.0.0','1.1.3')
+        path=target/'lang'/('ilias_'+lang+'.lang'); txt=path.read_text().replace('1.0.0','1.2.0')
         txt='\n'.join(line for line in txt.splitlines() if not line.startswith(('activation_blocked#:#','core_restore_required#:#')))+'\n'
-        txt+=('activation_blocked#:#Préparez le raccord avec Composer, installez le plugin puis activez-le.\ncore_restore_required#:#Vérifiez le raccord ; pour désinstaller, restaurez d’abord le cœur avec composer mfa:restore.\n' if lang=='fr' else 'activation_blocked#:#Prepare the integration with Composer, install the plugin and then activate it.\ncore_restore_required#:#Verify the integration; before uninstalling, restore the core with composer mfa:restore.\n')
+        txt+=('activation_blocked#:#Préparez le raccord avec Composer, installez puis activez le plugin. Si le raccord initial exempte encore le compte d’installation, terminez la finalisation par Composer (voir README).\ncore_restore_required#:#Vérifiez le raccord ; pour désinstaller, restaurez d’abord le cœur avec composer mfa:restore.\n' if lang=='fr' else 'activation_blocked#:#Prepare the integration with Composer, install and activate the plugin. If the initial integration still exempts the installation account, complete finalization with Composer (see README).\ncore_restore_required#:#Verify the integration; before uninstalling, restore the core with composer mfa:restore.\n')
         txt+=(ROOT/'distribution'/f'diagnostic_{lang}.lang').read_text()
         path.write_text(txt)
     # The shared controller is now a maintained source rather than a series
@@ -173,6 +177,6 @@ final class ilMultiFactorAuthConfigGUI extends ilPluginConfigGUI
 """)
     shutil.copyfile(ROOT/'distribution'/'class.ilMfa10SecurityDiagnostic.php',target/'classes'/'class.ilMfa10SecurityDiagnostic.php')
     shutil.copyfile(ROOT/'distribution'/'README.md',a.output/'README.md')
-    print('OK : 48 exact recipe comparisons (2 versions × 6 files × 4 contexts).')
+    print('OK : 60 exact recipe comparisons (2 versions × 6 files × 5 contexts).')
 
 if __name__=='__main__': main()

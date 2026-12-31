@@ -32,10 +32,10 @@ class Public112(unittest.TestCase):
     def test_native_payload_unchanged(self):
         # The byte-for-byte reference values are from the qualified 1.1.1 package.
         for path, digest in BASELINE.items():
-            if path == "src/RolePolicyStore.php":
-                continue # Intentionally extended by 1.1.3; see test-public-113.py.
+            if path in {"src/RolePolicyStore.php","src/EnrollmentStore.php","src/AuditStore.php","maintenance/runtime/personal.php.txt"}:
+                continue # Deliberate 1.2.0 changes; test-public-120.py verifies them.
             self.assertEqual(hashlib.sha256((self.plugin/path).read_bytes()).hexdigest(),digest,path)
-        self.assertIn("'1.1.3'",(self.plugin/'plugin.php').read_text())
+        self.assertIn("'1.2.0'",(self.plugin/'plugin.php').read_text())
         self.assertEqual({'README.md','MultiFactorAuth'},{p.name for p in self.output.iterdir()})
         self.assertFalse(list(self.plugin.rglob('*.py')))
 
@@ -56,8 +56,8 @@ class Public112(unittest.TestCase):
         self.assertNotIn("$store->summary()",roles)
         self.assertIn("$store->summary()",gui)
         life=(self.plugin/'classes/class.ilMultiFactorAuthPlugin.php').read_text()
-        self.assertIn("['1.1.2','1.1.3']",life)
-        self.assertIn("getCurrentDBVersion() === 7",life)
+        self.assertIn("['1.1.3','1.2.0']",life)
+        self.assertIn("getCurrentDBVersion() !== 7",life)
 
     def test_script(self):
         script=self.plugin/'maintenance/harden-permissions.sh'

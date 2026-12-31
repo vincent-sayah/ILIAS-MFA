@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Native lifecycle for the Composer-managed distribution (1.1.3).
+ * Native lifecycle for the Composer-managed distribution (1.2.0).
  *
  * This version deliberately exposes no authentication modes, does not
  * authenticate users through AuthenticationHook. Activation enables the settings UI.
@@ -20,7 +20,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     {
         // No provider may authenticate a user until the complete MFA flow
         // and the prevention of fallback authentication have been qualified.
-        throw new LogicException('MultiFactorAuth 1.1.3: no alternate authentication provider enabled.');
+        throw new LogicException('MultiFactorAuth 1.2.0: no alternate authentication provider enabled.');
     }
 
     public function getAuthName(int $a_auth_id): string
@@ -79,7 +79,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
     private function requirePreparedCore(): array
     {
         $state = $this->configurationState();
-        if (!$state['active']) {
+        if (!($state['prepared'] ?? false)) {
             throw new RuntimeException($this->txt('activation_blocked'));
         }
         return $state;
@@ -96,20 +96,14 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
 
     protected function beforeUpdate(): bool
     {
-        // A fresh installation still requires the prepared core. 1.1.3
-        // changes role administration and maintenance assets, not the 1.1.1 core
-        // recipe, runtime or DB schema. Permit that exact in-place update
-        // only after verifying the existing integration.
+        // A fresh installation can use the explicitly temporary bootstrap.
+        // An update must already have the new fully enforcing integration.
         $info = $this->getPluginInfo();
         $current = $info->getCurrentVersion();
-        if ($current === null) {
-            $this->requirePreparedCore();
-        } elseif (in_array((string)$current, ['1.1.2','1.1.3'], true)
-            && (string)$info->getAvailableVersion() === '1.1.3'
-            && (int)$info->getCurrentDBVersion() === 7
-            && $info->isActivated()) {
-            $this->requirePreparedCore();
-        } else {
+        $state = $this->requirePreparedCore();
+        if ($current !== null && (!in_array((string)$current,['1.1.3','1.2.0'],true)
+            || (string)$info->getAvailableVersion() !== '1.2.0'
+            || (int)$info->getCurrentDBVersion() !== 7 || !$info->isActivated() || !$state['active'])) {
             throw new RuntimeException($this->txt('activation_blocked'));
         }
         return true;
@@ -200,8 +194,8 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             'components/ILIAS/User/classes/Settings/class.ilPersonalSettingsGUI.php',
             'components/ILIAS/Authentication/classes/class.ilObjAuthSettingsGUI.php',
         ];
-        if (!is_array($mode) || ($mode['schema'] ?? null) !== 6
-            || !is_int($mode['rescue_user_id'] ?? null) || $mode['rescue_user_id'] <= 0
+        if (!is_array($mode) || ($mode['schema'] ?? null) !== 7
+            || !is_int($mode['rescue_user_id'] ?? null) || $mode['rescue_user_id'] < 0
             || $mode['rescue_user_id'] > 2147483647
             || !is_string($mode['epoch'] ?? null) || preg_match('/\A[0-9a-f]{64}\z/', $mode['epoch']) !== 1
             || !is_array($mode['patched'] ?? null) || count($mode['patched']) !== count($paths)
@@ -248,7 +242,7 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
             || ($mode['database_identity'] ?? null) !== ($identity['server_identity'] ?? null)) {
             throw new RuntimeException($this->txt('core_restore_required'));
         }
-        return ['active' => true, 'rescue' => $mode['rescue_user_id'], 'epoch' => $mode['epoch']];
+        return ['active' => $mode['rescue_user_id'] === 0, 'prepared' => true, 'rescue' => $mode['rescue_user_id'], 'epoch' => $mode['epoch']];
     }
 
     /** Same canonical inventory as the root maintenance command. */
@@ -308,10 +302,10 @@ final class ilMultiFactorAuthPlugin extends ilAuthPlugin
         }
         global $DIC;
         $uid = $state['rescue'];
-        if (!defined('SYSTEM_ROLE_ID') || !defined('ANONYMOUS_USER_ID') || $uid === (int)ANONYMOUS_USER_ID
+        if ($uid !== 0 && (!defined('SYSTEM_ROLE_ID') || !defined('ANONYMOUS_USER_ID') || $uid === (int)ANONYMOUS_USER_ID
             || !ilObjUser::_lookupActive($uid)
             || !$DIC->rbac()->review()->isAssigned($uid,(int)SYSTEM_ROLE_ID)
-            || (int)ilAuthUtils::_getAuthMode(ilObjUser::_lookupAuthMode($uid)) !== ilAuthUtils::AUTH_LOCAL) {
+            || (int)ilAuthUtils::_getAuthMode(ilObjUser::_lookupAuthMode($uid)) !== ilAuthUtils::AUTH_LOCAL)) {
             throw new RuntimeException($this->txt('activation_blocked'));
         }
         $db = $DIC->database();

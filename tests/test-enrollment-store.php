@@ -143,7 +143,7 @@ checkEnrollment($codes->consume('other',101,'ciphertext-fixture',$created['hashe
 checkEnrollment($codes->consume('fixture',102,'ciphertext-fixture',$created['hashes'],$code)===null,'autre compte rejeté');
 checkEnrollment($codes->consume('fixture',101,'other-factor',$created['hashes'],$code)===null,'ancien facteur rejeté');
 checkEnrollment(!$m->change(101,99,'enable',null,1000),'activation ordinaire sans facteur refusée');
-checkEnrollment(!$m->change(101,101,'authorize',null,1000),'auto-autorisation refusée');
+checkEnrollment(!$m->change(101,101,'disable',null,1000) && !$m->change(101,101,'reset',null,1000),'auto-retrait et auto-reset refusés');
 checkEnrollment($m->change(101,99,'authorize',null,1000),'autorisation explicite');
 $p=$m->policy(101);
 checkEnrollment($p['required'] && $p['setup'],'MFA obligatoire pendant enrôlement');

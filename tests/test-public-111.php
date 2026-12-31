@@ -13,12 +13,12 @@ $specs=jsonFile($plugin.'/maintenance/recipes.json')[$m[1]]; $specs['version']=$
 need(count($specs['files'])===6,'Six références requises.');
 trusted($parent,true);
 $base=$parent.'/fixture-'.bin2hex(random_bytes(12)); mkdirSafe($base,0700);
-$root=$base.'/ilias'; mkdirSafe($root);
+$root=$base.'/mfa-enrollment-check-public'; mkdirSafe($root);
 function testDir111(string $p): void { if (!is_dir($p)) {testDir111(dirname($p));mkdirSafe($p);} }
 try {
     $state=$root.'/.mfa/transaction'; testDir111(dirname($state)); mkdirSafe($state,0700);
-    $uid=6; $epoch=str_repeat('a',64);
-    $manifest=['format'=>'mfa-php-111','version'=>$specs['version'],'rescue'=>$uid,'epoch'=>$epoch,'files'=>[]];
+    $uid=getenv('MFA_TEST_ALL_ACCOUNTS')==='1'?0:6; $epoch=str_repeat('a',64);
+    $manifest=['format'=>$uid===0?'mfa-php-120':'mfa-php-111','version'=>$specs['version'],'rescue'=>$uid,'epoch'=>$epoch,'files'=>[]];
     $i=0;
     foreach ($specs['files'] as $relative=>$spec) {
         $original=file_get_contents($reference.'/'.$relative); need(is_string($original),'Original absent.'); matchOriginal($original,$spec,$relative);
@@ -30,7 +30,8 @@ try {
     }
     writeNew($state.'/manifest.json',json_encode($manifest,JSON_THROW_ON_ERROR),0600);
     foreach (checkManifest($root,$specs,$manifest) as $r) need($r['state']==='patched','Correctif incomplet.');
-    echo "OK 1.1.1 : application des six raccords sur copie, syntaxe PHP.\n";
+    echo "OK : application des six raccords sur copie, syntaxe PHP.\n";
+    if ($uid===0) echo run([PHP_BINARY,__DIR__.'/test-enrollment-native-session.php',$root,'0']);
     $last=array_key_last($specs['files']); $path=$root.'/'.$last;
     // A real content change must still block the entire operation.
     $patched=file_get_contents($path); $mtime=filemtime($path);

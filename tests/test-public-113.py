@@ -60,9 +60,9 @@ class Public113(unittest.TestCase):
                         'role_member_disable_pending','role_member_optional','role_disable_warning','role_confirm_disable','role_apply_disable'):
                 self.assertIn(key,keys)
     def test_upgrade(self):
-        self.assertIn("'1.1.3'",self.read('plugin.php'))
-        self.assertIn("['1.1.2','1.1.3']",self.read('classes/class.ilMultiFactorAuthPlugin.php'))
-        self.assertIn("$info['available']==='1.1.3'",self.read('maintenance/core.php'))
+        self.assertIn("'1.2.0'",self.read('plugin.php'))
+        self.assertIn("['1.1.3','1.2.0']",self.read('classes/class.ilMultiFactorAuthPlugin.php'))
+        self.assertIn("$info['available']==='1.2.0'",self.read('maintenance/core.php'))
         self.assertEqual(list('1234567'),re.findall(r'<#(\d+)>',self.read('sql/dbupdate.php')))
     def test_java_service(self):
         sh=self.read('maintenance/harden-permissions.sh')

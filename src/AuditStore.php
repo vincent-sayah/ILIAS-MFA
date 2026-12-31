@@ -19,7 +19,7 @@ final class AuditStore
     public const EVENTS = [
         'login_started','login_verified','login_failed','login_blocked','login_cancelled','session_issued',
         'enrollment_failed','enrolled','recovery_used','personal_authorize','personal_recovery_renewed','personal_blocked',
-        'authorize','enable','disable','reset','audit_export',
+        'authorize','enable','disable','reset','audit_export','offline_recovery',
     ];
     public function __construct(private readonly ilDBInterface $db) {}
 

@@ -120,7 +120,7 @@ final class EnrollmentStore
      */
     public function change(int $uid, int $actor, string $action, ?string $expected, int $now): bool
     {
-        if ($uid <= 0 || $actor <= 0 || $uid === $actor || $now <= 0
+        if ($uid <= 0 || $actor <= 0 || ($uid === $actor && in_array($action,['disable','reset'],true)) || $now <= 0
             || !in_array($action, ['enable','disable','authorize','reset'], true)
             || ($expected !== null && preg_match('/\A[0-9a-f]{64}\z/', $expected) !== 1)) return false;
         $ok = $this->transaction(function () use ($uid,$actor,$action,$expected,$now): bool {

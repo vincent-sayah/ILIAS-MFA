@@ -75,16 +75,25 @@ try {
         $nonanon="NOT EXISTS (SELECT 1 FROM settings s WHERE s.module='common' AND s.keyword='anonymous_user_id' AND u.usr_id=CAST(s.value AS UNSIGNED))";
         $admin="EXISTS (SELECT 1 FROM rbac_ua ua INNER JOIN settings s ON s.module='common' AND s.keyword='system_role_id' AND ua.rol_id=CAST(s.value AS UNSIGNED) WHERE ua.usr_id=u.usr_id)";
         $names="'auth_authhk_mfa10_totp','auth_authhk_mfa10_policy','auth_authhk_mfa10_login_chal','auth_authhk_mfa10_login_attempt','auth_authhk_mfa10_audit'";
+        $fresh=$summary['known'] && !$summary['installed'] && !$summary['activated'] && $summary['current']===null;
+        $existing=$summary['known'] && $summary['installed'] && $summary['activated']
+            && in_array($summary['current'],['1.1.3','1.2.0'],true) && (int)$summary['db_version']===7;
+        mfaLifecycleRequire(($fresh || $existing) && $summary['available']==='1.2.0','unsupported_native_state');
         $queries=[
-            ["SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ($names)",0],
+            ["SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ($names)",$fresh?0:5],
             ["SELECT COUNT(*) AS n FROM settings WHERE module='common' AND keyword IN ('system_role_id','anonymous_user_id')",2],
             ["SELECT COUNT(*) AS n FROM usr_data u WHERE usr_id=$uid AND active=1 AND $local AND $nonanon AND $admin",1],
             ["SELECT COUNT(*) AS n FROM usr_data u WHERE u.active=1 AND $nonanon AND NOT COALESCE($local,0)",0],
         ];
+        if ($existing) {
+            $queries[]=["SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND ENGINE='InnoDB' AND TABLE_NAME IN ($names)",5];
+            $queries[]=["SELECT COUNT(*) AS n FROM auth_authhk_mfa10_policy p LEFT JOIN auth_authhk_mfa10_totp f ON f.usr_id=p.usr_id LEFT JOIN usr_data u ON u.usr_id=p.usr_id WHERE p.mfa_required=1 AND (u.usr_id IS NULL OR (f.usr_id IS NULL AND p.setup_allowed<>1) OR (f.usr_id IS NOT NULL AND p.setup_allowed<>0))",0];
+        }
         foreach ($queries as [$query,$expected]) {
             $count=$db->fetchAssoc($db->query($query));
-            mfaLifecycleRequire(is_array($count) && isset($count['n']) && (int)$count['n']===$expected,'fresh_local_rescue_preflight_failed');
+            mfaLifecycleRequire(is_array($count) && isset($count['n']) && (int)$count['n']===$expected,'local_install_preflight_failed');
         }
+        $summary['fresh']=$fresh;
         $summary['database_identity']=(string)$row['server_identity'];
         $summary['preflight']=true;
     }

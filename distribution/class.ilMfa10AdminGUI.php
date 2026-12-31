@@ -165,7 +165,7 @@ final class ilMfa10AdminGUI
                 if ($section === 'dashboard') {
                     $content .= '<h3>'.$text('admin_tab_dashboard').'</h3><div class="alert alert-info">'
                         .$text('policy_live').'</div><p>'.$text('status_description').'</p><p>'
-                        .$text('policy_rescue_label').' : ID '.$rescue.'</p><dl>';
+                         .$text('policy_all_local_accounts').'</p><dl>';
                     foreach ($store->summary() as $key=>$value) {
                         $content .= '<dt>'.$text('role_count_'.$key).'</dt><dd>'.(int)$value.'</dd>';
                     }
@@ -177,7 +177,7 @@ final class ilMfa10AdminGUI
                 }
             } catch (Throwable $e) {
                 $content .= '<p role="status" class="alert alert-warning">'.$text('role_refused').'</p>';
-                error_log('[ILIAS MFA 1.1.3] role_or_dashboard_unavailable');
+                error_log('[ILIAS MFA 1.2.0] role_or_dashboard_unavailable');
             }
             $this->show($content);
             return;
@@ -305,6 +305,7 @@ final class ilMfa10AdminGUI
                     if (is_string($action) && is_string($revision)
                         && ($body['mfa_policy_confirm'] ?? null) === 'yes'
                         && in_array($action, ['policy_enable','policy_disable','authorize','reset'], true)
+                        && ($userId !== $operatorId || in_array($action,['policy_enable','authorize'],true))
                         && $this->eligibleAccount($userId,$operatorId,$rescue) === $targetLogin) {
                         $operation = match ($action) {
                             'policy_enable'=>'enable', 'policy_disable'=>'disable', default=>$action,
@@ -330,14 +331,15 @@ final class ilMfa10AdminGUI
             } elseif ($required && $record === null) {
                 $content .= '<div class="alert alert-warning">' . $text('policy_setup_missing') . '</div>';
             }
-            if ($required || $record !== null) {
+            if (($required || $record !== null) && ($userId !== $operatorId || !$required)) {
                 $content .= $this->policyForm($plugin,$state['csrf'],$required,$revision,$active);
             }
             if ($record === null && !$setup) {
                 $content .= $this->identityForm($plugin,$state['csrf'],$revision,'authorize');
-            } elseif ($record !== null) {
+            } elseif ($record !== null && $userId !== $operatorId) {
                 $content .= $this->identityForm($plugin,$state['csrf'],$revision,'reset');
             }
+            if ($userId === $operatorId) $content .= '<p>' . $text('policy_self_protection') . '</p>';
             $content .= '<p>' . $text('policy_self_enrollment') . '</p>';
         } catch (Throwable $exception) {
             // Do not log the exception itself: native database errors may
@@ -355,12 +357,11 @@ final class ilMfa10AdminGUI
         $this->show($content);
     }
 
-    /** Return the canonical login of an eligible active non-admin account. */
+    /** Return the canonical login of any eligible active local account. */
     private function eligibleAccount(int $uid, int $operatorId, int $rescue = 0): ?string
     {
         global $DIC;
-        if ($uid <= 0 || $uid === $operatorId || $uid === $rescue || $uid === (int) ANONYMOUS_USER_ID
-            || $DIC->rbac()->review()->isAssigned($uid, (int) SYSTEM_ROLE_ID)) {
+        if ($uid <= 0 || $rescue !== 0 || $uid === (int) ANONYMOUS_USER_ID) {
             return null;
         }
         $login = ilObjUser::_lookupLogin($uid);

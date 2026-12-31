@@ -32,7 +32,7 @@ class Distribution111(unittest.TestCase):
     def test_package(self):
         self.assertEqual({'README.md','MultiFactorAuth'},{p.name for p in self.output.iterdir()})
         self.assertFalse(list(self.plugin.rglob('*.py')))
-        self.assertIn("'1.1.3'",(self.plugin/'plugin.php').read_text())
+        self.assertIn("'1.2.0'",(self.plugin/'plugin.php').read_text())
         self.assertEqual('../../../../../../../../.mfa/dependencies',json.loads((self.plugin/'composer.json').read_text())['config']['vendor-dir'])
     def test_native_integration(self):
         for version in ('10.2','10.12'):
@@ -63,7 +63,7 @@ class Distribution111(unittest.TestCase):
         self.assertNotIn('0022',state)
         self.assertIn('hash_equals',state)
         self.assertIn("'class.ilObjAuthSettingsGUI.php' => 'MultiFactorAuth 1.1.1: native administration'",state)
-        self.assertIn("['schema'] ?? null) !== 6",state)
+        self.assertIn("['schema'] ?? null) !== 7",state)
         diag=(self.plugin/'classes/class.ilMfa10SecurityDiagnostic.php').read_text()
         self.assertIn("['uid']!==0",diag)
         self.assertNotIn('proc_open(',diag)
@@ -77,6 +77,6 @@ class Distribution111(unittest.TestCase):
         self.assertIn("'preflight',$root",core)
         self.assertIn("substitute($target,$target,$r['sha'],readTrusted($r['backup']))",core)
         self.assertIn("'/restored-'",core)
-        self.assertIn("'schema'=>6",manager)
+        self.assertIn("'schema'=>7",manager)
         self.assertIn("'/.mfa/stage-'",manager)
 if __name__=='__main__': unittest.main(verbosity=2)

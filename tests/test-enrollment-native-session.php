@@ -10,7 +10,7 @@ if (PHP_SAPI !== 'cli' || $argc !== 3 || !is_dir($argv[1])
 }
 $root = $argv[1];
 $rescue = (int) $argv[2];
-if ($rescue !== 99) {
+if (!in_array($rescue,[0,99],true)) {
     exit(2);
 }
 define('ANONYMOUS_USER_ID', 13);
@@ -65,7 +65,13 @@ function assertPolicySession(bool $ok, string $message): void {
         throw new RuntimeException($message);
     }
 }
-file_put_contents($root . '/.mfa-login-runtime/bridge.php', "<?php\n// stand-in declared in fixture\n");
+if ($rescue === 0) {
+    // All-accounts public recipe, including representative root (6).
+    ilMfa61Bridge::$policy[6] = 'root-policy';
+    if (!is_dir($root.'/.mfa/runtime')) mkdir($root.'/.mfa/runtime',0700,true);
+}
+$runtime=$rescue===0?'/.mfa/runtime':'/.mfa-login-runtime';
+file_put_contents($root . $runtime . '/bridge.php', "<?php\n// stand-in declared in fixture\n");
 $sessions = $root . '/test-sessions';
 mkdir($sessions, 0700);
 ini_set('session.save_path', $sessions);
@@ -96,7 +102,7 @@ $native->setAuthenticated(true, 103);
 assertPolicySession($native->getUserId() === 103, 'disabled policy affected native login');
 $native->setUserId(101);
 assertPolicySession($native->getUserId() === ANONYMOUS_USER_ID, 'direct identity setter bypass');
-foreach ([101, 102] as $uid) {
+foreach ($rescue===0?[6,101,102]:[101,102] as $uid) {
     try {
         $native->setAuthenticated(true, $uid);
         throw new LogicException('direct authentication accepted');
@@ -140,14 +146,23 @@ try {
 } catch (RuntimeException $e) {
     assertPolicySession($native->getUserId() === ANONYMOUS_USER_ID, 'storage failure left identity');
 }
-$native->setAuthenticated(true, $rescue);
-assertPolicySession($native->getUserId() === $rescue && $native->isValid(), 'rescue account affected by policy outage');
-session_write_close();
-assertPolicySession($native->init() && $native->getUserId() === $rescue, 'rescue session cannot resume');
+if ($rescue===0) {
+    try {
+        $native->setAuthenticated(true,6);
+        throw new LogicException('policy outage allowed root login');
+    } catch (RuntimeException $e) {
+        assertPolicySession($native->getUserId()===ANONYMOUS_USER_ID,'root policy failure left identity');
+    }
+} else {
+    $native->setAuthenticated(true, $rescue);
+    assertPolicySession($native->getUserId() === $rescue && $native->isValid(), 'rescue account affected by policy outage');
+    session_write_close();
+    assertPolicySession($native->init() && $native->getUserId() === $rescue, 'rescue session cannot resume');
+}
 $native->setAuthenticated(true, ANONYMOUS_USER_ID);
 assertPolicySession($native->getUserId() === ANONYMOUS_USER_ID, 'anonymous identity affected');
 if (method_exists($native, 'isFullyAuthenticated')) {
     assertPolicySession(!$native->isFullyAuthenticated() && $native->isAnonymouslyAuthenticated(), '10.12 anonymous account state');
 }
 session_destroy();
-echo "OK : session native multi-comptes — activation, révocation, grants, révisions, panne de politique, secours et isolement.\n";
+echo $rescue===0?"OK 1.2.0 : root protégé, grant obligatoire, panne de politique sans exemption.\n":"OK : session native multi-comptes — activation, révocation, grants, révisions, panne de politique, secours et isolement.\n";

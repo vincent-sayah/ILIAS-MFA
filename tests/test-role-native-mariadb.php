@@ -161,6 +161,24 @@ try {
     $tx=$db->fetchAssoc($db->query('SELECT @@session.in_transaction AS tx'));
     check090((int)$tx['tx']===1,'transaction externe préservée');
     $db->manipulate('ROLLBACK AND NO CHAIN NO RELEASE');
+    $stage='administrateurs 1.2.0';
+    $db->manipulate('INSERT INTO rbac_ua VALUES (2,6)');
+    $all = new RolePolicyStore($db,9,0,2,13);
+    check090(count($all->roles(''))===4,'1.2.0 : rôle système visible');
+    $sys=$all->preview(2,true);
+    check090($sys['members'][6]['action']==='authorize' && $sys['members'][9]['action']==='authorize'
+        && $sys['members'][24]['action']==='authorize','1.2.0 : root, acteur et autre administrateur éligibles');
+    check090($all->apply($sys,2300)===3 && (int)$policy(6)['mfa_required']===1
+        && (int)$policy(9)['mfa_required']===1 && (int)$policy(24)['mfa_required']===1,'1.2.0 : obligation du rôle administrateur enregistrée');
+    $sysOff=$all->preview(2,false,false,'disable');
+    check090($sysOff['members'][9]['action']==='excluded_self' && $sysOff['members'][6]['action']==='disable_pending'
+        && $sysOff['members'][24]['action']==='disable_pending','1.2.0 : retrait par rôle, protection contre son propre retrait');
+    check090($all->apply($sysOff,2301)===2 && (int)$policy(9)['mfa_required']===1
+        && (int)$policy(6)['mfa_required']===0 && (int)$policy(24)['mfa_required']===0,'1.2.0 : retrait audité sans auto-désactivation');
+    $selfStore = new EnrollmentStore($db);
+    check090($selfStore->change(6,6,'authorize',$policy(6)['revision'],2302),'1.2.0 : mandat root sur son propre enrôlement');
+    check090(!$selfStore->change(6,6,'disable',$policy(6)['revision'],2303)
+        && !$selfStore->change(6,6,'reset',$policy(6)['revision'],2303),'1.2.0 : auto-retrait et auto-reset bloqués');
     $result=0;
 } catch (Throwable $e) {
     // No exception dump or SQL values.
