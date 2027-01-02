@@ -1,0 +1,143 @@
+/* Scoped enrollment choice, aligned with the ILIAS DSFR skin.
+ * Preserve native theme and button behavior; no external resources. */
+.mfa-method-choice {
+    width: 100%;
+    max-width: 1120px;
+    min-width: 0;
+    color: var(--dsfr-text, var(--text-default-grey, inherit));
+    font-family: var(--dsfr-font, inherit);
+}
+.mfa-method-choice #mfa-method-choice-title {
+    margin: 0 0 12px;
+    color: var(--dsfr-title, var(--text-title-grey, inherit));
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.mfa-method-choice .mfa-choice-intro {
+    max-width: 880px;
+    margin: 0 0 24px;
+    font-size: 16px;
+    line-height: 1.6;
+}
+.mfa-method-choice .mfa-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 24px;
+    align-items: stretch;
+}
+.mfa-method-choice .mfa-choice-grid--single {
+    max-width: 640px;
+    grid-template-columns: minmax(0, 1fr);
+}
+.mfa-method-choice .mfa-choice-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid var(--dsfr-border, var(--border-default-grey, #ddd));
+    border-top: 4px solid var(--dsfr-border, var(--border-default-grey, #ddd));
+    background: var(--dsfr-lifted, var(--background-default-grey, transparent));
+    color: inherit;
+    overflow-wrap: anywhere;
+}
+.mfa-method-choice .mfa-choice-card--recommended {
+    border-top-color: var(--dsfr-primary, var(--background-action-high-blue-france, #000091));
+}
+.mfa-method-choice .mfa-choice-card .mfa-choice-badge {
+    align-self: flex-start;
+    margin: 0 0 16px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--dsfr-bg-contrast, var(--background-contrast-grey, #eee));
+    color: var(--dsfr-text, var(--text-default-grey, #3a3a3a));
+    font-weight: 700;
+    font-size: 12px;
+    line-height: 20px;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+}
+.mfa-method-choice .mfa-choice-card .mfa-choice-badge--recommended {
+    background: var(--dsfr-blue-light, var(--background-contrast-blue-france, #e3e3fd));
+    color: var(--dsfr-primary, var(--text-title-blue-france, #000091));
+}
+.mfa-method-choice .mfa-choice-card h4 {
+    margin: 0 0 12px;
+    color: var(--dsfr-title, var(--text-title-grey, inherit));
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.mfa-method-choice .mfa-choice-card h5 {
+    margin: 4px 0 8px;
+    color: var(--dsfr-title, var(--text-title-grey, inherit));
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+.mfa-method-choice .mfa-choice-card p,
+.mfa-method-choice .mfa-choice-card li {
+    font-size: 16px;
+    line-height: 1.55;
+}
+.mfa-method-choice .mfa-choice-card p {
+    margin: 0 0 16px;
+}
+.mfa-method-choice .mfa-choice-card ul,
+.mfa-method-choice .mfa-choice-card ol {
+    margin: 0 0 16px;
+    padding-inline-start: 24px;
+}
+.mfa-method-choice .mfa-choice-card li {
+    margin-bottom: 5px;
+}
+.mfa-method-choice .mfa-choice-card li:last-child {
+    margin-bottom: 0;
+}
+.mfa-method-choice .mfa-choice-card .mfa-choice-detail,
+.mfa-method-choice .mfa-choice-card .mfa-choice-security {
+    padding: 12px 16px;
+    border-left: 3px solid var(--dsfr-border-strong, var(--border-plain-grey, #777));
+    background: var(--dsfr-bg-alt, var(--background-alt-grey, transparent));
+}
+.mfa-method-choice .mfa-choice-card--recommended .mfa-choice-detail {
+    border-left-color: var(--dsfr-primary, var(--background-action-high-blue-france, #000091));
+}
+.mfa-method-choice .mfa-choice-actions {
+    margin-top: auto;
+    padding-top: 8px;
+}
+.mfa-method-choice .mfa-choice-actions .btn,
+.mfa-method-choice .mfa-choice-cancel .btn {
+    max-width: 100%;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+.mfa-method-choice .mfa-choice-actions .btn {
+    width: 100%;
+}
+.mfa-method-choice .btn:focus-visible {
+    outline: 2px solid var(--dsfr-focus, var(--border-action-high-blue-france, #0a76f6));
+    outline-offset: 3px;
+}
+.mfa-method-choice .mfa-choice-notice {
+    margin: 24px 0 16px;
+    font-size: 14px;
+    line-height: 1.6;
+}
+.mfa-method-choice .mfa-choice-cancel {
+    margin: 16px 0 0;
+}
+@media (max-width: 767px) {
+    .mfa-method-choice .mfa-choice-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+    .mfa-method-choice .mfa-choice-card {
+        padding: 16px;
+    }
+}

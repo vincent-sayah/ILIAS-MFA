@@ -1,0 +1,384 @@
+{
+  "10.2": {
+    "files": {
+      "components/ILIAS/Authentication/classes/class.ilAuthSession.php": {
+        "sha256": "760e452bbce4e0e802c8d8bfe947c6adaa80fdeee46f6ed327767beb60cd21cb",
+        "git": "9da2b11d9611575696ff47cf33bdd5a8e8714266",
+        "hunks": [
+          {
+            "offset": 557,
+            "length": 0,
+            "text": "\n/* MultiFactorAuth 0.6.1: enrollment qualification */\n"
+          },
+          {
+            "offset": 2066,
+            "length": 0,
+            "text": "        // Recheck the live policy on each native session resume.\n        if ($user_id && !self::mfa10Resume($user_id)) {\n            $this->mfa10ClearIdentity();\n            $user_id = (int) ANONYMOUS_USER_ID;\n        }\n\n"
+          },
+          {
+            "offset": 3314,
+            "length": 0,
+            "text": "        if (ilSession::get('mfa10_pending_uid')) {\n            try {\n                require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n                ilMfa61Bridge::cancelPending();\n            } catch (Throwable $e) {\n                ilSession::clear('mfa10_pending_uid');\n            }\n        }\n"
+          },
+          {
+            "offset": 3784,
+            "length": 0,
+            "text": "    private static function mfa10Required(int $uid): bool\n    {\n        // Explicit root-chosen recovery identity; no database policy lookup\n        // for it or for ILIAS' anonymous identity.\n        if ($uid <= 0 || $uid === (int) ANONYMOUS_USER_ID || $uid === @RESCUE@) {\n            return false;\n        }\n        require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n        return ilMfa61Bridge::required($uid);\n    }\n\n    private static function mfa10Resume(int $uid): bool\n    {\n        try {\n            return !self::mfa10Required($uid) || ilMfa61Bridge::resume($uid, '@EPOCH@');\n        } catch (Throwable $e) {\n            return false;\n        }\n    }\n\n    private function mfa10ClearIdentity(): void\n    {\n        $this->authenticated = false;\n        $this->user_id = (int) ANONYMOUS_USER_ID;\n        ilSession::clear('mfa10_login_proof');\n        ilSession::set(self::SESSION_AUTH_USER_ID, ANONYMOUS_USER_ID);\n        ilSession::set(self::SESSION_AUTH_AUTHENTICATED, false);\n        ilSession::set(self::SESSION_AUTH_EXPIRED, 0);\n    }\n\n"
+          },
+          {
+            "offset": 3865,
+            "length": 0,
+            "text": "        try {\n            $required = self::mfa10Required($a_user_id);\n        } catch (Throwable $e) {\n            $this->mfa10ClearIdentity();\n            if ($a_status) {\n                throw new RuntimeException('MFA policy unavailable.');\n            }\n            $required = false;\n            $a_user_id = (int) ANONYMOUS_USER_ID;\n        }\n        if ($required && $a_status) {\n            // No direct session creation without a one-use, current-policy grant.\n            $this->mfa10ClearIdentity();\n            $grant = ilMfa61Bridge::takeGrant($a_user_id, '@EPOCH@');\n            $this->regenerateId();\n            ilMfa61Bridge::issueProof($grant, $a_user_id, '@EPOCH@');\n            $this->authenticated = true;\n            $this->user_id = $a_user_id;\n            ilSession::set(self::SESSION_AUTH_AUTHENTICATED, true);\n            ilSession::set(self::SESSION_AUTH_USER_ID, $a_user_id);\n            $this->setExpired(false);\n            ilSession::clear('mfa10_pending_uid');\n            return;\n        }\n        ilSession::clear('mfa10_login_proof');\n        if ($required) {\n            $a_user_id = (int) ANONYMOUS_USER_ID;\n        }\n        if ($a_status) {\n            ilSession::clear('mfa10_pending_uid');\n        }\n"
+          },
+          {
+            "offset": 4707,
+            "length": 0,
+            "text": "        if (!self::mfa10Resume($a_id)) {\n            $this->mfa10ClearIdentity();\n            return;\n        }\n"
+          }
+        ]
+      },
+      "components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php": {
+        "sha256": "d93b46566af0759705f4f2a4b9d69d16b3e3d3a71c25429d583d773db9c7e4cb",
+        "git": "b376938e687ba86832d88a0e6c9bda2d8ed39e12",
+        "hunks": [
+          {
+            "offset": 558,
+            "length": 0,
+            "text": "/* MultiFactorAuth 0.6.1: enrollment qualification */\n\n"
+          },
+          {
+            "offset": 715,
+            "length": 0,
+            "text": "    private ?string $mfa10_password_digest = null;\n\n    public function mfa10PasswordDigest(): ?string\n    {\n        return $this->mfa10_password_digest;\n    }\n"
+          },
+          {
+            "offset": 951,
+            "length": 0,
+            "text": "        $this->mfa10_password_digest = null;\n"
+          },
+          {
+            "offset": 1975,
+            "length": 0,
+            "text": "            $mfa10_digest = null;\n            if ($user->getId() !== @RESCUE@) {\n                try {\n                    require_once dirname(__DIR__, 5) . '/.mfa/runtime/bridge.php';\n                    if (ilMfa61Bridge::required($user->getId())) {\n                        if (!$this->verify_password || !ilMfa61Bridge::standardAllowed()) {\n                            $this->handleAuthenticationFail($status, 'err_wrong_login');\n                            return false;\n                        }\n                        $mfa10_digest = hash('sha256', $user->getPasswd());\n                    }\n                } catch (Throwable $e) {\n                    $this->handleAuthenticationFail($status, 'err_wrong_login');\n                    return false;\n                }\n            }\n\n"
+          },
+          {
+            "offset": 2124,
+            "length": 0,
+            "text": "                $this->mfa10_password_digest = $mfa10_digest;\n"
+          }
+        ]
+      },
+      "components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontend.php": {
+        "sha256": "0a6cf88813e0fd238b2c46cb5fb90cd4c6c7217e2de41304df89453dccf31354",
+        "git": "886ded126dcc1cb9c800c39247fb848c0eecfe3e",
+        "hunks": [
+          {
+            "offset": 558,
+            "length": 0,
+            "text": "/* MultiFactorAuth 0.6.1: enrollment qualification */\n\n"
+          },
+          {
+            "offset": 703,
+            "length": 0,
+            "text": "    public const MFA10_PENDING = 6;\n"
+          },
+          {
+            "offset": 7894,
+            "length": 0,
+            "text": "    private bool $mfa10_completing = false;\n\n    public function mfa10Complete(string $csrf, string $code): bool\n    {\n        $this->resetStatus();\n        $this->getStatus()->setStatus(ilAuthStatus::STATUS_AUTHENTICATION_FAILED);\n        $this->getStatus()->setReason('err_wrong_login');\n        if ($this->getAuthSession()->getUserId() !== (int) ANONYMOUS_USER_ID) {\n            return false;\n        }\n        try {\n            require_once dirname(__DIR__, 5) . '/.mfa/runtime/bridge.php';\n            $uid = ilMfa61Bridge::pendingUser();\n            if ($uid === null || $uid === @RESCUE@\n                || !ilMfa61Bridge::submit($uid, '@EPOCH@', $csrf, $code)) {\n                return false;\n            }\n            $this->getStatus()->setAuthenticatedUserId($uid);\n            $this->getStatus()->setStatus(ilAuthStatus::STATUS_AUTHENTICATED);\n            $this->mfa10_completing = true;\n            try {\n                return $this->handleAuthenticationSuccess(new ilAuthProviderDatabase($this->getCredentials()));\n            } finally {\n                $this->mfa10_completing = false;\n                ilMfa61Bridge::clearGrant();\n            }\n        } catch (Throwable $e) {\n            $this->getStatus()->setStatus(ilAuthStatus::STATUS_AUTHENTICATION_FAILED);\n            $this->getStatus()->setAuthenticatedUserId(ANONYMOUS_USER_ID);\n            $this->getStatus()->setReason('err_wrong_login');\n            return false;\n        }\n    }\n\n"
+          },
+          {
+            "offset": 11067,
+            "length": 0,
+            "text": "        }\n\n        // MultiFactorAuth: before all successful-login side effects.\n        $uid = $user->getId();\n        if ($uid !== @RESCUE@ && $uid !== (int) ANONYMOUS_USER_ID) {\n            $pending = false;\n            try {\n                require_once dirname(__DIR__, 5) . '/.mfa/runtime/bridge.php';\n                $required = ilMfa61Bridge::required($uid);\n                $grant = ($required || $this->mfa10_completing)\n                    && ilMfa61Bridge::hasGrant($uid, '@EPOCH@');\n                if ($this->mfa10_completing && !$grant) {\n                    throw new RuntimeException('MFA challenge changed.');\n                }\n                if ($required && !$grant) {\n                    $pending = $provider instanceof ilAuthProviderDatabase\n                        && ilMfa61Bridge::begin($this, $this->getAuthSession(), $uid, '@EPOCH@', $provider->mfa10PasswordDigest());\n                    $this->getStatus()->setAuthenticatedUserId(ANONYMOUS_USER_ID);\n                    $this->getStatus()->setStatus($pending ? self::MFA10_PENDING : ilAuthStatus::STATUS_AUTHENTICATION_FAILED);\n                    $this->getStatus()->setReason('err_wrong_login');\n                    return false;\n                }\n            } catch (Throwable $e) {\n                $this->getStatus()->setAuthenticatedUserId(ANONYMOUS_USER_ID);\n                $this->getStatus()->setStatus(ilAuthStatus::STATUS_AUTHENTICATION_FAILED);\n                $this->getStatus()->setReason('err_wrong_login');\n                return false;\n            }\n"
+          }
+        ]
+      },
+      "components/ILIAS/Init/classes/class.ilStartUpGUI.php": {
+        "sha256": "f0a25e0d7c2d654e1973cc59d03783bb9e10b8714e0a2a56aa55e4a74851a86a",
+        "git": "e7ed5df2e52a8e977311f6d87760b4577fef2135",
+        "hunks": [
+          {
+            "offset": 557,
+            "length": 0,
+            "text": "\n/* MultiFactorAuth 0.6.1: enrollment qualification */\n/* MultiFactorAuth 0.7.1: rate-limit qualification */\n"
+          },
+          {
+            "offset": 29008,
+            "length": 0,
+            "text": "        if ($this->http->request()->getMethod() === 'POST') {\n            $posted = $this->http->request()->getParsedBody();\n            if (is_array($posted) && array_key_exists('mfa10_step', $posted)) {\n                $this->mfa10Continue($posted);\n                return;\n            }\n            if (ilSession::get('mfa10_pending_uid')) {\n                try {\n                    require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n                    ilMfa61Bridge::cancelPending();\n                } catch (Throwable $e) {\n                    // A subsequent successful login regenerates the session.\n                }\n            }\n        }\n"
+          },
+          {
+            "offset": 30544,
+            "length": 39,
+            "text": "            // Only native password authentication invoked here can start MFA.\n            $uid = (int) ilObjUser::_loginExists($credentials->getUsername());\n            if ($uid > 0 && $uid !== @RESCUE@ && $uid !== (int) ANONYMOUS_USER_ID) {\n                try {\n                    require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n                    ilMfa61Bridge::enterStandard($frontend);\n                    try {\n                        $frontend->authenticate();\n                    } finally {\n                        ilMfa61Bridge::leaveStandard();\n                    }\n                } catch (Throwable $e) {\n                    $status->setStatus(ilAuthStatus::STATUS_AUTHENTICATION_FAILED);\n                    $status->setAuthenticatedUserId(ANONYMOUS_USER_ID);\n                    $status->setReason('err_wrong_login');\n                }\n            } else {\n                $frontend->authenticate();\n            }\n"
+          },
+          {
+            "offset": 30960,
+            "length": 0,
+            "text": "            case ilAuthFrontend::MFA10_PENDING:\n                $this->mfa10Show(false);\n                return;\n"
+          },
+          {
+            "offset": 31882,
+            "length": 0,
+            "text": "    }\n\n    private function mfa10Continue(array $posted = []): void\n    {\n        $csrf = $posted['mfa10_csrf'] ?? '';\n        $code = $posted['mfa10_code'] ?? '';\n        $action = $posted['mfa10_step'] ?? '';\n        if ($this->authSession->getUserId() === (int) ANONYMOUS_USER_ID\n            && is_string($csrf) && is_string($code) && is_string($action)) {\n            try {\n                require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n                $uid = ilMfa61Bridge::pendingUser();\n                $token = $uid !== null && $uid !== @RESCUE@\n                    ? ilMfa61Bridge::token($uid, '@EPOCH@') : null;\n                if ($token !== null && hash_equals($token, $csrf)) {\n                    if ($action === 'cancel') {\n                        ilMfa61Bridge::cancelPending();\n                        $this->showLoginPage();\n                        return;\n                    }\n                    if (in_array($action,['choose_totp','choose_email','send_email'],true)) {\n                        $ok=ilMfa61Bridge::methodAction($uid,'@EPOCH@',$csrf,$action);\n                        $this->mfa10Show(false,$ok?'ok':'failed');\n                        return;\n                    }\n                    if ($action === 'verify') {\n                        $credentials = new ilAuthFrontendCredentials();\n                        $status = ilAuthStatus::getInstance();\n                        $factory = new ilAuthFrontendFactory();\n                        $factory->setContext(ilAuthFrontendFactory::CONTEXT_STANDARD_FORM);\n                        $frontend = $factory->getFrontend($this->authSession, $status, $credentials, []);\n                        if ($frontend->mfa10Complete($csrf, $code)) {\n                            ilInitialisation::redirectToStartingPage();\n                            return;\n                        }\n                    }\n                }\n            } catch (Throwable $e) {\n                // Do not expose code, exception trace, or storage details.\n            }\n        }\n        $this->mfa10Show(true);\n    }\n\n    private function mfa10Show(bool $failed = false,string $delivery=\"\"): void\n    {\n        $token = null;\n        $setup = null;\n        $codes = [];\n        $blocked = 0;\n        try {\n            require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n            $codes = ilMfa61Bridge::takeEnrollmentCodes();\n            $uid = ilMfa61Bridge::pendingUser();\n            $token = $uid !== null && $uid !== @RESCUE@\n                ? ilMfa61Bridge::token($uid, '@EPOCH@') : null;\n            if ($uid !== null && $uid !== @RESCUE@) {\n                $blocked = ilMfa61Bridge::blockedSeconds($uid,'@EPOCH@');\n                if ($blocked > 0) $token = null;\n            }\n            if ($token !== null && $uid !== null) {\n                $setup = ilMfa61Bridge::setupDetails($uid,'@EPOCH@',$token);\n                if ($setup===null) $token=null;\n            }\n            if ($token === null) {\n                ilMfa61Bridge::cancelPending();\n            }\n        } catch (Throwable $e) {\n            $token = null;\n        }\n        $fr = $this->lng->getLangKey() === 'fr';\n        header('Cache-Control: no-store, private, max-age=0');\n        header('Pragma: no-cache');\n        header('Referrer-Policy: no-referrer');\n        if ($codes !== []) {\n            $safe = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');\n            $html = '<h2>' . ($fr ? 'Facteur MFA enregistré' : 'MFA factor enrolled') . '</h2>'\n                . '<p>' . ($fr ? 'Conservez ces huit codes de récupération à usage unique hors ligne. Ils ne seront plus affichés.'\n                    : 'Save these eight one-use recovery codes offline. They will not be shown again.') . '</p><ul>';\n            foreach ($codes as $code) $html .= '<li><code>' . $safe($code) . '</code></li>';\n            $html .= '</ul><p>' . ($fr ? 'Reconnectez-vous avec votre mot de passe puis votre nouveau facteur.'\n                : 'Sign in again using your password and your new factor.') . '</p>'\n                . '<p><a class=\"btn btn-primary\" href=\"login.php\">' . ($fr ? 'Retour à la connexion' : 'Return to login') . '</a></p>';\n            $this->mainTemplate->setContent($html);\n            $this->mainTemplate->printToStdout('DEFAULT', false, true);\n            return;\n        }\n        if ($token === null) {\n            $this->mainTemplate->setOnScreenMessage('failure', $blocked > 0\n                ? ($fr ? 'Authentification MFA temporairement bloquée. Patientez ' . $blocked . ' secondes avant de recommencer.'\n                    : 'MFA authentication temporarily blocked. Wait ' . $blocked . ' seconds before trying again.')\n                : ($fr ? 'Validation expirée ou indisponible. Recommencez votre connexion.'\n                    : 'Verification expired or unavailable. Please sign in again.'));\n            $this->showLoginPage();\n            return;\n        }\n        $escape = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);\n        $action = $escape($this->ctrl->getFormAction($this, 'doStandardAuthentication'));\n        $content = '<h2>' . ($fr ? 'Authentification à deux facteurs' : 'Two-factor authentication') . '</h2>';\n        if ($failed) {\n            $this->mainTemplate->setOnScreenMessage('failure', $fr\n                ? 'Code non valide, expiré ou déjà utilisé.'\n                : 'Invalid, expired or previously used code.');\n        }\n        $mode=$setup['mode'];\n        if ($delivery==='failed') $content.='<p role=\"status\" class=\"alert alert-warning\">'.($fr?'Opération indisponible. Pour un nouvel envoi, patientez 60 secondes.':'Operation unavailable. Wait 60 seconds before sending another code.').'</p>';\n        if ($mode==='choose') {\n            $this->mainTemplate->addCss('./Customizing/global/plugins/Services/Authentication/AuthenticationHook/MultiFactorAuth/css/mfa-enrollment.css');\n            $content .= \\IliasMfa\\MethodChoiceView::render($fr, ($setup['can_email'] ?? false) === true, $action, $token);\n            $this->mainTemplate->setContent($content); $this->mainTemplate->printToStdout('DEFAULT',false,true); return;\n        }\n        if ($mode==='email_login'||$mode==='email_setup') {\n            $content.='<p>'.($fr?'Le code est envoyé à l’adresse enregistrée dans votre compte ILIAS. Il est lié à cette connexion.':'Your code is sent to the email address registered in ILIAS and bound to this sign-in.').'</p>';\n            if ($delivery==='ok') $content.='<p role=\"status\">'.($fr?'Code envoyé.':'Code sent.').'</p>';\n            $content.='<form method=\"post\" action=\"'.$action.'\"><input type=\"hidden\" name=\"mfa10_csrf\" value=\"'.$escape($token).'\">'\n                .'<p><button class=\"btn btn-default\" name=\"mfa10_step\" value=\"send_email\" type=\"submit\">'.($fr?'Envoyer / renvoyer le code':'Send / resend code').'</button></p></form>';\n            if ($mode==='email_login') $content.='<p>'.($fr?'Vous pouvez aussi utiliser un code de récupération.':'You may also use a recovery code.').'</p>';\n        } elseif ($mode==='totp_setup') {\n            $content .= '<h3>' . ($fr ? 'Configurer votre application Authenticator' : 'Set up your authenticator') . '</h3>'\n                . '<p>' . ($fr ? 'Scannez ce QR code ou saisissez la clé manuellement, puis confirmez avec un code à six chiffres.'\n                    : 'Scan this QR code or enter the key manually, then confirm with a six-digit code.') . '</p>';\n            if (is_string($setup['qr'])) {\n                $content .= '<p><img width=\"320\" height=\"320\" style=\"max-width:100%;height:auto\" src=\"'\n                    . $escape($setup['qr']) . '\" alt=\"' . ($fr ? 'QR code confidentiel' : 'Confidential QR code') . '\"></p>';\n            }\n            $content .= '<p>' . ($fr ? 'Clé confidentielle' : 'Confidential key') . ' : <code>'\n                . $escape($setup['secret']) . '</code></p><p>'\n                . ($fr ? 'TOTP SHA-1, 6 chiffres, 30 secondes. Ne partagez jamais cette clé ni ce QR code.'\n                    : 'TOTP SHA-1, 6 digits, 30 seconds. Never share this key or QR code.') . '</p>';\n        } else {\n            $content .= '<p>' . ($fr ? 'Saisissez un code TOTP à six chiffres ou un code de récupération.'\n                : 'Enter a six-digit TOTP or a recovery code.') . '</p>';\n        }\n        $content .= '<form method=\"post\" action=\"' . $action . '\">'\n            . '<input type=\"hidden\" name=\"mfa10_csrf\" value=\"' . $escape($token) . '\">'\n            . '<label for=\"mfa10_code\">' . ($fr ? 'Code de sécurité' : 'Security code') . '</label>'\n            . '<input class=\"form-control\" id=\"mfa10_code\" name=\"mfa10_code\" type=\"text\"'\n            . ($setup['setup'] ? ' inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"6\" pattern=\"[0-9][0-9][0-9][0-9][0-9][0-9]\"'\n                : ' autocomplete=\"one-time-code\" maxlength=\"32\"')\n            . ' required>'\n            . '<p><button class=\"btn btn-primary\" type=\"submit\" name=\"mfa10_step\" value=\"verify\">'\n            . ($fr ? 'Valider' : 'Verify') . '</button> '\n            . '<button class=\"btn btn-default\" type=\"submit\" name=\"mfa10_step\" value=\"cancel\" formnovalidate>'\n            . ($fr ? 'Annuler' : 'Cancel') . '</button></p></form>';\n        $this->mainTemplate->setContent($content);\n        $this->mainTemplate->printToStdout('DEFAULT', false, true);\n"
+          }
+        ]
+      },
+      "components/ILIAS/User/classes/Settings/class.ilPersonalSettingsGUI.php": {
+        "sha256": "8d8dd84b5b12e21577bf8a41ad68f56b1061f613fdbe7f3b04101ab3b57b88fd",
+        "git": "e9320b867ac73eb04cc0be9318632c737c8af805",
+        "hunks": [
+          {
+            "offset": 6,
+            "length": 0,
+            "text": "/* MultiFactorAuth 0.6.2: personal settings qualification */\n"
+          },
+          {
+            "offset": 4088,
+            "length": 0,
+            "text": "                if ($cmd === 'showMfaSettings') {\n                    $this->initSubTabs('showMfaSettings');\n                    $this->tabs->activateTab('mfa_settings');\n                    $this->setHeader();\n                    require_once dirname(__DIR__, 5) . '/.mfa/runtime/personal.php';\n                    $this->tpl->setContent(ilMfa62Personal::render(\n                        $this->user, $this->auth_session, @RESCUE@, '@EPOCH@',\n                        $this->ctrl->getFormAction($this, 'showMfaSettings'),\n                        $this->lng->getLangKey() === 'fr'\n                    ));\n                    $this->tpl->printToStdout();\n                    return;\n                }\n"
+          },
+          {
+            "offset": 4615,
+            "length": 0,
+            "text": "\n        try {\n            require_once dirname(__DIR__, 5) . '/.mfa/runtime/personal.php';\n            if (ilMfa62Personal::eligible($this->user, $this->auth_session, @RESCUE@)) {\n                $this->tabs->addTab('mfa_settings',\n                    $this->lng->getLangKey() === 'fr' ? 'Double authentification (MFA)' : 'Two-factor authentication (MFA)',\n                    $this->ctrl->getLinkTarget($this, 'showMfaSettings'));\n            }\n        } catch (Throwable $e) {\n            // An unavailable personal tab must not break ordinary settings.\n        }\n"
+          }
+        ]
+      },
+      "components/ILIAS/Authentication/classes/class.ilObjAuthSettingsGUI.php": {
+        "sha256": "4dc9042d17c7e023ad78413739f09d9919ab5c05fa1f14056389f95bcba849f0",
+        "git": "42c3a581f1ba436cfe84b45b70ec7db5e1126a7d",
+        "hunks": [
+          {
+            "offset": 40529,
+            "length": 0,
+            "text": "        // MultiFactorAuth 1.1.1: native administration\n        if ($this->mfaAdminPlugin() !== null) {\n            $this->tabs_gui->addTab('mfa_settings', 'MFA', $this->ctrl->getLinkTarget($this, 'mfaSettings'));\n        }\n\n"
+          },
+          {
+            "offset": 40902,
+            "length": 0,
+            "text": "    }\n\n    private function mfaAdminPlugin(): ?ilMultiFactorAuthPlugin\n    {\n        global $DIC;\n        if (!$this->rbac_system->checkAccess('visible,read', $this->object->getRefId())\n            || !$this->rbac_system->checkAccess('write', $this->object->getRefId())\n            || !defined('SYSTEM_ROLE_ID') || !defined('ANONYMOUS_USER_ID')\n            || $DIC->user()->getId() <= 0 || $DIC->user()->getId() === (int) ANONYMOUS_USER_ID\n            || !$DIC->rbac()->review()->isAssigned($DIC->user()->getId(), (int) SYSTEM_ROLE_ID)) {\n            return null;\n        }\n        try {\n            $repo = $DIC['component.repository'];\n            if (!$repo->hasPluginId('mfa10') || !$repo->getPluginById('mfa10')->isActivated()) {\n                return null;\n            }\n            $plugin = $DIC['component.factory']->getPlugin('mfa10');\n            return $plugin instanceof ilMultiFactorAuthPlugin ? $plugin : null;\n        } catch (Throwable $e) {\n            return null;\n        }\n    }\n\n    public function mfaSettingsObject(): void\n    {\n        $plugin = $this->mfaAdminPlugin();\n        if ($plugin === null) {\n            $this->tpl->setOnScreenMessage('failure', $this->lng->txt('permission_denied'));\n            return;\n        }\n        $this->tabs_gui->activateTab('mfa_settings');\n        require_once dirname(__DIR__, 4) . '/public/Customizing/global/plugins/Services/Authentication/AuthenticationHook/MultiFactorAuth/classes/class.ilMfa10AdminGUI.php';\n        (new ilMfa10AdminGUI($plugin, $this, 'mfaSettings'))->render();\n"
+          }
+        ]
+      }
+    },
+    "boundary": {
+      "components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontendHTTP.php": {
+        "git": "23fbbba91f49d6ef7863f3a836ad2d766f99a2d2",
+        "sha256": "48b4930983672e804114038c328733362087a508e1f5e2f259b09799e61f26a4"
+      },
+      "components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderFactory.php": {
+        "git": "c037e5286c1518e264c6fedcd2ec0a110284e992",
+        "sha256": "883e82203bdd1213e9f1d89fbf2475c343c954e1cd2bb9abd6f5c7d6fc34741c"
+      },
+      "components/ILIAS/Authentication/classes/class.ilAuthModeDetermination.php": {
+        "git": "a7011a0cd3137858e2db37622178a38feb03167b",
+        "sha256": "4d1951c1140e55d4a4f4ff7de8b53eda6493ed0408673d41fbdfbfe1b82fa644"
+      },
+      "components/ILIAS/Authentication/classes/class.ilAuthStatus.php": {
+        "git": "2a177deda009088836cd1761e11211084cef544a",
+        "sha256": "e5f64ad44bdf7cdbc92b30b146b8b2900ed3f94897e07497a8ee435fc2a4cf25"
+      },
+      "components/ILIAS/Authentication/classes/class.ilAuthUtils.php": {
+        "git": "8abe9b96a365d9b55b1853a08f96b5f806965294",
+        "sha256": "f24ffb8a60ac5acf057b4a2326c9bd06dcb8d9c54f478231ec6d4966169f508f"
+      },
+      "components/ILIAS/Init/classes/class.ilInitialisation.php": {
+        "git": "c09eba2a475d4cf6e906477bd3cc224b1d0e0308",
+        "sha256": "80a0f37e01880caf5b5517d86a08a123ee911069af8f1c69d6fcd3ce0eea8ae6"
+      }
+    }
+  },
+  "10.12": {
+    "files": {
+      "components/ILIAS/Authentication/classes/class.ilAuthSession.php": {
+        "sha256": "76cdda3fef5e8a288e03fece522213d6431cbaebc67b3d4924a963f44f32fc43",
+        "git": "f6e7858a0f63aeea4c3a291957096d9a52c83363",
+        "hunks": [
+          {
+            "offset": 557,
+            "length": 0,
+            "text": "\n/* MultiFactorAuth 0.6.1: enrollment qualification */\n"
+          },
+          {
+            "offset": 2066,
+            "length": 0,
+            "text": "        // Recheck the live policy on each native session resume.\n        if ($user_id && !self::mfa10Resume($user_id)) {\n            $this->mfa10ClearIdentity();\n            $user_id = (int) ANONYMOUS_USER_ID;\n        }\n\n"
+          },
+          {
+            "offset": 3314,
+            "length": 0,
+            "text": "        if (ilSession::get('mfa10_pending_uid')) {\n            try {\n                require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n                ilMfa61Bridge::cancelPending();\n            } catch (Throwable $e) {\n                ilSession::clear('mfa10_pending_uid');\n            }\n        }\n"
+          },
+          {
+            "offset": 3784,
+            "length": 0,
+            "text": "    private static function mfa10Required(int $uid): bool\n    {\n        // Explicit root-chosen recovery identity; no database policy lookup\n        // for it or for ILIAS' anonymous identity.\n        if ($uid <= 0 || $uid === (int) ANONYMOUS_USER_ID || $uid === @RESCUE@) {\n            return false;\n        }\n        require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n        return ilMfa61Bridge::required($uid);\n    }\n\n    private static function mfa10Resume(int $uid): bool\n    {\n        try {\n            return !self::mfa10Required($uid) || ilMfa61Bridge::resume($uid, '@EPOCH@');\n        } catch (Throwable $e) {\n            return false;\n        }\n    }\n\n    private function mfa10ClearIdentity(): void\n    {\n        $this->authenticated = false;\n        $this->user_id = (int) ANONYMOUS_USER_ID;\n        ilSession::clear('mfa10_login_proof');\n        ilSession::set(self::SESSION_AUTH_USER_ID, ANONYMOUS_USER_ID);\n        ilSession::set(self::SESSION_AUTH_AUTHENTICATED, false);\n        ilSession::set(self::SESSION_AUTH_EXPIRED, 0);\n    }\n\n"
+          },
+          {
+            "offset": 3865,
+            "length": 0,
+            "text": "        try {\n            $required = self::mfa10Required($a_user_id);\n        } catch (Throwable $e) {\n            $this->mfa10ClearIdentity();\n            if ($a_status) {\n                throw new RuntimeException('MFA policy unavailable.');\n            }\n            $required = false;\n            $a_user_id = (int) ANONYMOUS_USER_ID;\n        }\n        if ($required && $a_status) {\n            // No direct session creation without a one-use, current-policy grant.\n            $this->mfa10ClearIdentity();\n            $grant = ilMfa61Bridge::takeGrant($a_user_id, '@EPOCH@');\n            $this->regenerateId();\n            ilMfa61Bridge::issueProof($grant, $a_user_id, '@EPOCH@');\n            $this->authenticated = true;\n            $this->user_id = $a_user_id;\n            ilSession::set(self::SESSION_AUTH_AUTHENTICATED, true);\n            ilSession::set(self::SESSION_AUTH_USER_ID, $a_user_id);\n            $this->setExpired(false);\n            ilSession::clear('mfa10_pending_uid');\n            return;\n        }\n        ilSession::clear('mfa10_login_proof');\n        if ($required) {\n            $a_user_id = (int) ANONYMOUS_USER_ID;\n        }\n        if ($a_status) {\n            ilSession::clear('mfa10_pending_uid');\n        }\n"
+          },
+          {
+            "offset": 4983,
+            "length": 0,
+            "text": "        if (!self::mfa10Resume($a_id)) {\n            $this->mfa10ClearIdentity();\n            return;\n        }\n"
+          }
+        ]
+      },
+      "components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderDatabase.php": {
+        "sha256": "d93b46566af0759705f4f2a4b9d69d16b3e3d3a71c25429d583d773db9c7e4cb",
+        "git": "b376938e687ba86832d88a0e6c9bda2d8ed39e12",
+        "hunks": [
+          {
+            "offset": 558,
+            "length": 0,
+            "text": "/* MultiFactorAuth 0.6.1: enrollment qualification */\n\n"
+          },
+          {
+            "offset": 715,
+            "length": 0,
+            "text": "    private ?string $mfa10_password_digest = null;\n\n    public function mfa10PasswordDigest(): ?string\n    {\n        return $this->mfa10_password_digest;\n    }\n"
+          },
+          {
+            "offset": 951,
+            "length": 0,
+            "text": "        $this->mfa10_password_digest = null;\n"
+          },
+          {
+            "offset": 1975,
+            "length": 0,
+            "text": "            $mfa10_digest = null;\n            if ($user->getId() !== @RESCUE@) {\n                try {\n                    require_once dirname(__DIR__, 5) . '/.mfa/runtime/bridge.php';\n                    if (ilMfa61Bridge::required($user->getId())) {\n                        if (!$this->verify_password || !ilMfa61Bridge::standardAllowed()) {\n                            $this->handleAuthenticationFail($status, 'err_wrong_login');\n                            return false;\n                        }\n                        $mfa10_digest = hash('sha256', $user->getPasswd());\n                    }\n                } catch (Throwable $e) {\n                    $this->handleAuthenticationFail($status, 'err_wrong_login');\n                    return false;\n                }\n            }\n\n"
+          },
+          {
+            "offset": 2124,
+            "length": 0,
+            "text": "                $this->mfa10_password_digest = $mfa10_digest;\n"
+          }
+        ]
+      },
+      "components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontend.php": {
+        "sha256": "8471dfe45730d17a54a41c0a5ad99d2d328a8ba7b32af943c501fe0988b93829",
+        "git": "99c8ef0e08c5d6f41a9d3dff23f1d0f06ef9da0a",
+        "hunks": [
+          {
+            "offset": 558,
+            "length": 0,
+            "text": "/* MultiFactorAuth 0.6.1: enrollment qualification */\n\n"
+          },
+          {
+            "offset": 703,
+            "length": 0,
+            "text": "    public const MFA10_PENDING = 6;\n"
+          },
+          {
+            "offset": 7852,
+            "length": 0,
+            "text": "    private bool $mfa10_completing = false;\n\n    public function mfa10Complete(string $csrf, string $code): bool\n    {\n        $this->resetStatus();\n        $this->getStatus()->setStatus(ilAuthStatus::STATUS_AUTHENTICATION_FAILED);\n        $this->getStatus()->setReason('err_wrong_login');\n        if ($this->getAuthSession()->getUserId() !== (int) ANONYMOUS_USER_ID) {\n            return false;\n        }\n        try {\n            require_once dirname(__DIR__, 5) . '/.mfa/runtime/bridge.php';\n            $uid = ilMfa61Bridge::pendingUser();\n            if ($uid === null || $uid === @RESCUE@\n                || !ilMfa61Bridge::submit($uid, '@EPOCH@', $csrf, $code)) {\n                return false;\n            }\n            $this->getStatus()->setAuthenticatedUserId($uid);\n            $this->getStatus()->setStatus(ilAuthStatus::STATUS_AUTHENTICATED);\n            $this->mfa10_completing = true;\n            try {\n                return $this->handleAuthenticationSuccess(new ilAuthProviderDatabase($this->getCredentials()));\n            } finally {\n                $this->mfa10_completing = false;\n                ilMfa61Bridge::clearGrant();\n            }\n        } catch (Throwable $e) {\n            $this->getStatus()->setStatus(ilAuthStatus::STATUS_AUTHENTICATION_FAILED);\n            $this->getStatus()->setAuthenticatedUserId(ANONYMOUS_USER_ID);\n            $this->getStatus()->setReason('err_wrong_login');\n            return false;\n        }\n    }\n\n"
+          },
+          {
+            "offset": 11027,
+            "length": 0,
+            "text": "        }\n\n        // MultiFactorAuth: before all successful-login side effects.\n        $uid = $user->getId();\n        if ($uid !== @RESCUE@ && $uid !== (int) ANONYMOUS_USER_ID) {\n            $pending = false;\n            try {\n                require_once dirname(__DIR__, 5) . '/.mfa/runtime/bridge.php';\n                $required = ilMfa61Bridge::required($uid);\n                $grant = ($required || $this->mfa10_completing)\n                    && ilMfa61Bridge::hasGrant($uid, '@EPOCH@');\n                if ($this->mfa10_completing && !$grant) {\n                    throw new RuntimeException('MFA challenge changed.');\n                }\n                if ($required && !$grant) {\n                    $pending = $provider instanceof ilAuthProviderDatabase\n                        && ilMfa61Bridge::begin($this, $this->getAuthSession(), $uid, '@EPOCH@', $provider->mfa10PasswordDigest());\n                    $this->getStatus()->setAuthenticatedUserId(ANONYMOUS_USER_ID);\n                    $this->getStatus()->setStatus($pending ? self::MFA10_PENDING : ilAuthStatus::STATUS_AUTHENTICATION_FAILED);\n                    $this->getStatus()->setReason('err_wrong_login');\n                    return false;\n                }\n            } catch (Throwable $e) {\n                $this->getStatus()->setAuthenticatedUserId(ANONYMOUS_USER_ID);\n                $this->getStatus()->setStatus(ilAuthStatus::STATUS_AUTHENTICATION_FAILED);\n                $this->getStatus()->setReason('err_wrong_login');\n                return false;\n            }\n"
+          }
+        ]
+      },
+      "components/ILIAS/Init/classes/class.ilStartUpGUI.php": {
+        "sha256": "4e7617be5deac1ac03b74d80e143c02e5a0b00e5488fd629ccc9455276af5840",
+        "git": "a5b02cee18cbdba2cdfac55cd8148fca6067e33b",
+        "hunks": [
+          {
+            "offset": 557,
+            "length": 0,
+            "text": "\n/* MultiFactorAuth 0.6.1: enrollment qualification */\n/* MultiFactorAuth 0.7.1: rate-limit qualification */\n"
+          },
+          {
+            "offset": 29383,
+            "length": 0,
+            "text": "        if ($this->http->request()->getMethod() === 'POST') {\n            $posted = $this->http->request()->getParsedBody();\n            if (is_array($posted) && array_key_exists('mfa10_step', $posted)) {\n                $this->mfa10Continue($posted);\n                return;\n            }\n            if (ilSession::get('mfa10_pending_uid')) {\n                try {\n                    require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n                    ilMfa61Bridge::cancelPending();\n                } catch (Throwable $e) {\n                    // A subsequent successful login regenerates the session.\n                }\n            }\n        }\n"
+          },
+          {
+            "offset": 30919,
+            "length": 39,
+            "text": "            // Only native password authentication invoked here can start MFA.\n            $uid = (int) ilObjUser::_loginExists($credentials->getUsername());\n            if ($uid > 0 && $uid !== @RESCUE@ && $uid !== (int) ANONYMOUS_USER_ID) {\n                try {\n                    require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n                    ilMfa61Bridge::enterStandard($frontend);\n                    try {\n                        $frontend->authenticate();\n                    } finally {\n                        ilMfa61Bridge::leaveStandard();\n                    }\n                } catch (Throwable $e) {\n                    $status->setStatus(ilAuthStatus::STATUS_AUTHENTICATION_FAILED);\n                    $status->setAuthenticatedUserId(ANONYMOUS_USER_ID);\n                    $status->setReason('err_wrong_login');\n                }\n            } else {\n                $frontend->authenticate();\n            }\n"
+          },
+          {
+            "offset": 31335,
+            "length": 0,
+            "text": "            case ilAuthFrontend::MFA10_PENDING:\n                $this->mfa10Show(false);\n                return;\n"
+          },
+          {
+            "offset": 32257,
+            "length": 0,
+            "text": "    }\n\n    private function mfa10Continue(array $posted = []): void\n    {\n        $csrf = $posted['mfa10_csrf'] ?? '';\n        $code = $posted['mfa10_code'] ?? '';\n        $action = $posted['mfa10_step'] ?? '';\n        if ($this->authSession->getUserId() === (int) ANONYMOUS_USER_ID\n            && is_string($csrf) && is_string($code) && is_string($action)) {\n            try {\n                require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n                $uid = ilMfa61Bridge::pendingUser();\n                $token = $uid !== null && $uid !== @RESCUE@\n                    ? ilMfa61Bridge::token($uid, '@EPOCH@') : null;\n                if ($token !== null && hash_equals($token, $csrf)) {\n                    if ($action === 'cancel') {\n                        ilMfa61Bridge::cancelPending();\n                        $this->showLoginPage();\n                        return;\n                    }\n                    if (in_array($action,['choose_totp','choose_email','send_email'],true)) {\n                        $ok=ilMfa61Bridge::methodAction($uid,'@EPOCH@',$csrf,$action);\n                        $this->mfa10Show(false,$ok?'ok':'failed');\n                        return;\n                    }\n                    if ($action === 'verify') {\n                        $credentials = new ilAuthFrontendCredentials();\n                        $status = ilAuthStatus::getInstance();\n                        $factory = new ilAuthFrontendFactory();\n                        $factory->setContext(ilAuthFrontendFactory::CONTEXT_STANDARD_FORM);\n                        $frontend = $factory->getFrontend($this->authSession, $status, $credentials, []);\n                        if ($frontend->mfa10Complete($csrf, $code)) {\n                            ilInitialisation::redirectToStartingPage();\n                            return;\n                        }\n                    }\n                }\n            } catch (Throwable $e) {\n                // Do not expose code, exception trace, or storage details.\n            }\n        }\n        $this->mfa10Show(true);\n    }\n\n    private function mfa10Show(bool $failed = false,string $delivery=\"\"): void\n    {\n        $token = null;\n        $setup = null;\n        $codes = [];\n        $blocked = 0;\n        try {\n            require_once dirname(__DIR__, 4) . '/.mfa/runtime/bridge.php';\n            $codes = ilMfa61Bridge::takeEnrollmentCodes();\n            $uid = ilMfa61Bridge::pendingUser();\n            $token = $uid !== null && $uid !== @RESCUE@\n                ? ilMfa61Bridge::token($uid, '@EPOCH@') : null;\n            if ($uid !== null && $uid !== @RESCUE@) {\n                $blocked = ilMfa61Bridge::blockedSeconds($uid,'@EPOCH@');\n                if ($blocked > 0) $token = null;\n            }\n            if ($token !== null && $uid !== null) {\n                $setup = ilMfa61Bridge::setupDetails($uid,'@EPOCH@',$token);\n                if ($setup===null) $token=null;\n            }\n            if ($token === null) {\n                ilMfa61Bridge::cancelPending();\n            }\n        } catch (Throwable $e) {\n            $token = null;\n        }\n        $fr = $this->lng->getLangKey() === 'fr';\n        header('Cache-Control: no-store, private, max-age=0');\n        header('Pragma: no-cache');\n        header('Referrer-Policy: no-referrer');\n        if ($codes !== []) {\n            $safe = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');\n            $html = '<h2>' . ($fr ? 'Facteur MFA enregistré' : 'MFA factor enrolled') . '</h2>'\n                . '<p>' . ($fr ? 'Conservez ces huit codes de récupération à usage unique hors ligne. Ils ne seront plus affichés.'\n                    : 'Save these eight one-use recovery codes offline. They will not be shown again.') . '</p><ul>';\n            foreach ($codes as $code) $html .= '<li><code>' . $safe($code) . '</code></li>';\n            $html .= '</ul><p>' . ($fr ? 'Reconnectez-vous avec votre mot de passe puis votre nouveau facteur.'\n                : 'Sign in again using your password and your new factor.') . '</p>'\n                . '<p><a class=\"btn btn-primary\" href=\"login.php\">' . ($fr ? 'Retour à la connexion' : 'Return to login') . '</a></p>';\n            $this->mainTemplate->setContent($html);\n            $this->mainTemplate->printToStdout('DEFAULT', false, true);\n            return;\n        }\n        if ($token === null) {\n            $this->mainTemplate->setOnScreenMessage('failure', $blocked > 0\n                ? ($fr ? 'Authentification MFA temporairement bloquée. Patientez ' . $blocked . ' secondes avant de recommencer.'\n                    : 'MFA authentication temporarily blocked. Wait ' . $blocked . ' seconds before trying again.')\n                : ($fr ? 'Validation expirée ou indisponible. Recommencez votre connexion.'\n                    : 'Verification expired or unavailable. Please sign in again.'));\n            $this->showLoginPage();\n            return;\n        }\n        $escape = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);\n        $action = $escape($this->ctrl->getFormAction($this, 'doStandardAuthentication'));\n        $content = '<h2>' . ($fr ? 'Authentification à deux facteurs' : 'Two-factor authentication') . '</h2>';\n        if ($failed) {\n            $this->mainTemplate->setOnScreenMessage('failure', $fr\n                ? 'Code non valide, expiré ou déjà utilisé.'\n                : 'Invalid, expired or previously used code.');\n        }\n        $mode=$setup['mode'];\n        if ($delivery==='failed') $content.='<p role=\"status\" class=\"alert alert-warning\">'.($fr?'Opération indisponible. Pour un nouvel envoi, patientez 60 secondes.':'Operation unavailable. Wait 60 seconds before sending another code.').'</p>';\n        if ($mode==='choose') {\n            $this->mainTemplate->addCss('./Customizing/global/plugins/Services/Authentication/AuthenticationHook/MultiFactorAuth/css/mfa-enrollment.css');\n            $content .= \\IliasMfa\\MethodChoiceView::render($fr, ($setup['can_email'] ?? false) === true, $action, $token);\n            $this->mainTemplate->setContent($content); $this->mainTemplate->printToStdout('DEFAULT',false,true); return;\n        }\n        if ($mode==='email_login'||$mode==='email_setup') {\n            $content.='<p>'.($fr?'Le code est envoyé à l’adresse enregistrée dans votre compte ILIAS. Il est lié à cette connexion.':'Your code is sent to the email address registered in ILIAS and bound to this sign-in.').'</p>';\n            if ($delivery==='ok') $content.='<p role=\"status\">'.($fr?'Code envoyé.':'Code sent.').'</p>';\n            $content.='<form method=\"post\" action=\"'.$action.'\"><input type=\"hidden\" name=\"mfa10_csrf\" value=\"'.$escape($token).'\">'\n                .'<p><button class=\"btn btn-default\" name=\"mfa10_step\" value=\"send_email\" type=\"submit\">'.($fr?'Envoyer / renvoyer le code':'Send / resend code').'</button></p></form>';\n            if ($mode==='email_login') $content.='<p>'.($fr?'Vous pouvez aussi utiliser un code de récupération.':'You may also use a recovery code.').'</p>';\n        } elseif ($mode==='totp_setup') {\n            $content .= '<h3>' . ($fr ? 'Configurer votre application Authenticator' : 'Set up your authenticator') . '</h3>'\n                . '<p>' . ($fr ? 'Scannez ce QR code ou saisissez la clé manuellement, puis confirmez avec un code à six chiffres.'\n                    : 'Scan this QR code or enter the key manually, then confirm with a six-digit code.') . '</p>';\n            if (is_string($setup['qr'])) {\n                $content .= '<p><img width=\"320\" height=\"320\" style=\"max-width:100%;height:auto\" src=\"'\n                    . $escape($setup['qr']) . '\" alt=\"' . ($fr ? 'QR code confidentiel' : 'Confidential QR code') . '\"></p>';\n            }\n            $content .= '<p>' . ($fr ? 'Clé confidentielle' : 'Confidential key') . ' : <code>'\n                . $escape($setup['secret']) . '</code></p><p>'\n                . ($fr ? 'TOTP SHA-1, 6 chiffres, 30 secondes. Ne partagez jamais cette clé ni ce QR code.'\n                    : 'TOTP SHA-1, 6 digits, 30 seconds. Never share this key or QR code.') . '</p>';\n        } else {\n            $content .= '<p>' . ($fr ? 'Saisissez un code TOTP à six chiffres ou un code de récupération.'\n                : 'Enter a six-digit TOTP or a recovery code.') . '</p>';\n        }\n        $content .= '<form method=\"post\" action=\"' . $action . '\">'\n            . '<input type=\"hidden\" name=\"mfa10_csrf\" value=\"' . $escape($token) . '\">'\n            . '<label for=\"mfa10_code\">' . ($fr ? 'Code de sécurité' : 'Security code') . '</label>'\n            . '<input class=\"form-control\" id=\"mfa10_code\" name=\"mfa10_code\" type=\"text\"'\n            . ($setup['setup'] ? ' inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"6\" pattern=\"[0-9][0-9][0-9][0-9][0-9][0-9]\"'\n                : ' autocomplete=\"one-time-code\" maxlength=\"32\"')\n            . ' required>'\n            . '<p><button class=\"btn btn-primary\" type=\"submit\" name=\"mfa10_step\" value=\"verify\">'\n            . ($fr ? 'Valider' : 'Verify') . '</button> '\n            . '<button class=\"btn btn-default\" type=\"submit\" name=\"mfa10_step\" value=\"cancel\" formnovalidate>'\n            . ($fr ? 'Annuler' : 'Cancel') . '</button></p></form>';\n        $this->mainTemplate->setContent($content);\n        $this->mainTemplate->printToStdout('DEFAULT', false, true);\n"
+          }
+        ]
+      },
+      "components/ILIAS/User/classes/Settings/class.ilPersonalSettingsGUI.php": {
+        "sha256": "8d8dd84b5b12e21577bf8a41ad68f56b1061f613fdbe7f3b04101ab3b57b88fd",
+        "git": "e9320b867ac73eb04cc0be9318632c737c8af805",
+        "hunks": [
+          {
+            "offset": 6,
+            "length": 0,
+            "text": "/* MultiFactorAuth 0.6.2: personal settings qualification */\n"
+          },
+          {
+            "offset": 4088,
+            "length": 0,
+            "text": "                if ($cmd === 'showMfaSettings') {\n                    $this->initSubTabs('showMfaSettings');\n                    $this->tabs->activateTab('mfa_settings');\n                    $this->setHeader();\n                    require_once dirname(__DIR__, 5) . '/.mfa/runtime/personal.php';\n                    $this->tpl->setContent(ilMfa62Personal::render(\n                        $this->user, $this->auth_session, @RESCUE@, '@EPOCH@',\n                        $this->ctrl->getFormAction($this, 'showMfaSettings'),\n                        $this->lng->getLangKey() === 'fr'\n                    ));\n                    $this->tpl->printToStdout();\n                    return;\n                }\n"
+          },
+          {
+            "offset": 4615,
+            "length": 0,
+            "text": "\n        try {\n            require_once dirname(__DIR__, 5) . '/.mfa/runtime/personal.php';\n            if (ilMfa62Personal::eligible($this->user, $this->auth_session, @RESCUE@)) {\n                $this->tabs->addTab('mfa_settings',\n                    $this->lng->getLangKey() === 'fr' ? 'Double authentification (MFA)' : 'Two-factor authentication (MFA)',\n                    $this->ctrl->getLinkTarget($this, 'showMfaSettings'));\n            }\n        } catch (Throwable $e) {\n            // An unavailable personal tab must not break ordinary settings.\n        }\n"
+          }
+        ]
+      },
+      "components/ILIAS/Authentication/classes/class.ilObjAuthSettingsGUI.php": {
+        "sha256": "18f6c27a035414376ef69bd1b9f9bb2a425dbc87923c96a00b9f8b16799ffbd3",
+        "git": "907e4d85d93e7797f8bd6724b15cbf7a9c4b4795",
+        "hunks": [
+          {
+            "offset": 40807,
+            "length": 0,
+            "text": "        // MultiFactorAuth 1.1.1: native administration\n        if ($this->mfaAdminPlugin() !== null) {\n            $this->tabs_gui->addTab('mfa_settings', 'MFA', $this->ctrl->getLinkTarget($this, 'mfaSettings'));\n        }\n\n"
+          },
+          {
+            "offset": 41180,
+            "length": 0,
+            "text": "    }\n\n    private function mfaAdminPlugin(): ?ilMultiFactorAuthPlugin\n    {\n        global $DIC;\n        if (!$this->rbac_system->checkAccess('visible,read', $this->object->getRefId())\n            || !$this->rbac_system->checkAccess('write', $this->object->getRefId())\n            || !defined('SYSTEM_ROLE_ID') || !defined('ANONYMOUS_USER_ID')\n            || $DIC->user()->getId() <= 0 || $DIC->user()->getId() === (int) ANONYMOUS_USER_ID\n            || !$DIC->rbac()->review()->isAssigned($DIC->user()->getId(), (int) SYSTEM_ROLE_ID)) {\n            return null;\n        }\n        try {\n            $repo = $DIC['component.repository'];\n            if (!$repo->hasPluginId('mfa10') || !$repo->getPluginById('mfa10')->isActivated()) {\n                return null;\n            }\n            $plugin = $DIC['component.factory']->getPlugin('mfa10');\n            return $plugin instanceof ilMultiFactorAuthPlugin ? $plugin : null;\n        } catch (Throwable $e) {\n            return null;\n        }\n    }\n\n    public function mfaSettingsObject(): void\n    {\n        $plugin = $this->mfaAdminPlugin();\n        if ($plugin === null) {\n            $this->tpl->setOnScreenMessage('failure', $this->lng->txt('permission_denied'));\n            return;\n        }\n        $this->tabs_gui->activateTab('mfa_settings');\n        require_once dirname(__DIR__, 4) . '/public/Customizing/global/plugins/Services/Authentication/AuthenticationHook/MultiFactorAuth/classes/class.ilMfa10AdminGUI.php';\n        (new ilMfa10AdminGUI($plugin, $this, 'mfaSettings'))->render();\n"
+          }
+        ]
+      }
+    },
+    "boundary": {
+      "components/ILIAS/Authentication/classes/Frontend/class.ilAuthFrontendHTTP.php": {
+        "git": "23fbbba91f49d6ef7863f3a836ad2d766f99a2d2",
+        "sha256": "48b4930983672e804114038c328733362087a508e1f5e2f259b09799e61f26a4"
+      },
+      "components/ILIAS/Authentication/classes/Provider/class.ilAuthProviderFactory.php": {
+        "git": "c037e5286c1518e264c6fedcd2ec0a110284e992",
+        "sha256": "883e82203bdd1213e9f1d89fbf2475c343c954e1cd2bb9abd6f5c7d6fc34741c"
+      },
+      "components/ILIAS/Authentication/classes/class.ilAuthModeDetermination.php": {
+        "git": "a7011a0cd3137858e2db37622178a38feb03167b",
+        "sha256": "4d1951c1140e55d4a4f4ff7de8b53eda6493ed0408673d41fbdfbfe1b82fa644"
+      },
+      "components/ILIAS/Authentication/classes/class.ilAuthStatus.php": {
+        "git": "2a177deda009088836cd1761e11211084cef544a",
+        "sha256": "e5f64ad44bdf7cdbc92b30b146b8b2900ed3f94897e07497a8ee435fc2a4cf25"
+      },
+      "components/ILIAS/Authentication/classes/class.ilAuthUtils.php": {
+        "git": "8abe9b96a365d9b55b1853a08f96b5f806965294",
+        "sha256": "f24ffb8a60ac5acf057b4a2326c9bd06dcb8d9c54f478231ec6d4966169f508f"
+      },
+      "components/ILIAS/Init/classes/class.ilInitialisation.php": {
+        "git": "f0d2947d9be1b71e2c2dae485055c46fb4891d99",
+        "sha256": "5ebb64ca4569ad2bf5e113f25248a50276003ba2c7fda4d8c19c8e23b6e851bb"
+      }
+    }
+  }
+}

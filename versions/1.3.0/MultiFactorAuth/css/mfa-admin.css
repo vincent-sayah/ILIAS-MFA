@@ -1,0 +1,67 @@
+/* Scoped to the MFA diagnostic. Do not change the ILIAS theme or other tables. */
+.mfa-diagnostic {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.mfa-diagnostic-table {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+}
+.mfa-diagnostic-table table {
+    width: 100%;
+    max-width: 100%;
+    table-layout: fixed;
+    white-space: normal;
+}
+.mfa-diagnostic-table th,
+.mfa-diagnostic-table td {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    vertical-align: top;
+}
+.mfa-diagnostic-table th:nth-child(1) { width: 48%; }
+.mfa-diagnostic-table th:nth-child(2) { width: 15%; }
+.mfa-diagnostic-table th:nth-child(3) { width: 12%; }
+.mfa-diagnostic-table th:nth-child(4) { width: 25%; }
+.mfa-diagnostic-mobile-label { display: none; }
+.mfa-diagnostic pre {
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+/* Stack each record at mobile widths. Explicit table roles and the
+ * screen-reader-only headings preserve the accessible relationships. */
+@media (max-width: 767px) {
+    .mfa-diagnostic-table table,
+    .mfa-diagnostic-table tbody,
+    .mfa-diagnostic-table tr,
+    .mfa-diagnostic-table td {
+        display: block;
+        width: 100%;
+    }
+    .mfa-diagnostic-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0,0,0,0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .mfa-diagnostic-table tbody tr {
+        margin: 0 0 .75rem;
+        border: 1px solid currentColor;
+    }
+    .mfa-diagnostic-mobile-label {
+        display: block;
+        font-weight: 600;
+    }
+}

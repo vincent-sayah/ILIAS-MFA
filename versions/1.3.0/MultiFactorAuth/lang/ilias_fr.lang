@@ -1,0 +1,196 @@
+status_title#:#MultiFactorAuth — 1.3.0 (candidat)
+status_description#:#Gérez les politiques MFA individuelles. Les utilisateurs configurent leur facteur eux-mêmes à la connexion.
+pilot_denied#:#Ce pilote est réservé au compte administrateur système connecté.
+pilot_unavailable#:#Pilote indisponible. Vérifiez la clé de chiffrement, les dépendances, les permissions et la mise à jour du plugin.
+pilot_schema_missing#:#La table de stockage est absente. Exécutez la mise à jour du plugin dans l’administration ILIAS.
+pilot_http_warning#:#Connexion HTTP : utilisez uniquement une VM isolée et un facteur fictif de développement. HTTPS sera obligatoire avant tout usage réel.
+pilot_bad_request#:#Requête non valide. Rechargez la configuration et réessayez.
+pilot_cancelled#:#Enrôlement annulé.
+pilot_confirmed#:#Facteur de test enrôlé. Le secret chiffré est enregistré et le code de confirmation est consommé.
+pilot_invalid_code#:#Code non valide, expiré ou déjà utilisé.
+pilot_rate_limited#:#Trop de tentatives de test. Patientez cinq minutes.
+pilot_verified#:#Code valide et consommé. Ce résultat ne modifie pas votre authentification ILIAS.
+pilot_reset#:#Facteur de test supprimé.
+pilot_enrolled#:#Facteur TOTP de test enregistré
+pilot_wait_new_code#:#Attendez le code suivant si vous venez de confirmer l’enrôlement. Un code ne doit jamais pouvoir être accepté deux fois.
+pilot_pending#:#Associer une application Authenticator
+pilot_manual_instructions#:#Ajoutez manuellement un compte de test dans votre application, de type basé sur le temps (TOTP, SHA-1, 6 chiffres, période 30 secondes).
+pilot_manual_key#:#Clé de configuration temporaire
+pilot_expiry#:#La procédure expire après cinq minutes ou cinq tentatives de confirmation. Ne communiquez jamais cette clé.
+pilot_not_enrolled#:#Aucun facteur de test enregistré
+pilot_begin_button#:#Créer un facteur TOTP de test
+pilot_confirm_button#:#Confirmer l’enrôlement
+pilot_cancel_button#:#Annuler l’enrôlement
+pilot_verify_button#:#Vérifier le code de test
+pilot_reset_button#:#Supprimer le facteur de test
+pilot_reset_confirm#:#Je confirme la suppression du facteur du compte sélectionné.
+pilot_code_label#:#Code TOTP à six chiffres
+pilot_qr_instructions#:#Dans votre application Authenticator, ajoutez un compte en scannant ce QR code. Saisissez ensuite le code à six chiffres dans le formulaire.
+pilot_qr_alt#:#QR code de configuration TOTP. Une alternative par saisie manuelle est disponible ci-dessous.
+pilot_qr_unavailable#:#QR code indisponible. Utilisez la saisie manuelle ci-dessous.
+pilot_manual_toggle#:#Je ne peux pas scanner le QR code : saisir la clé manuellement
+pilot_qr_confidential#:#Ne partagez ni le QR code ni une capture de cette page contenant le secret.
+pilot_target_label#:#Compte sélectionné
+pilot_target_unavailable#:#Compte introuvable ou non éligible : seuls les comptes locaux actifs sont autorisés ; les administrateurs et root sont inclus.
+login_maintenance_active#:#Raccord absent, ancien ou incohérent : la configuration est bloquée jusqu’à la restauration vérifiée.
+policy_users#:#Gestion des utilisateurs
+policy_login_label#:#Identifiant ILIAS
+policy_select#:#Sélectionner le compte
+policy_choose_account#:#Sélectionnez un compte local de test pour gérer son facteur et sa politique.
+policy_overview#:#Comptes disposant d’un facteur ou d’une politique
+policy_overview_limit#:#50 premiers comptes au maximum. La sélection par identifiant permet de retrouver un autre compte.
+policy_empty#:#Aucun compte enregistré.
+policy_factor_label#:#Facteur enrôlé
+policy_planned_label#:#MFA prévu (non appliqué)
+policy_yes#:#Oui
+policy_no#:#Non
+policy_enable#:#Prévoir le MFA obligatoire
+policy_disable#:#Retirer l’obligation prévue
+policy_confirm#:#Je confirme cette modification de la politique préparatoire.
+policy_saved#:#Politique enregistrée. Elle ne modifie pas encore la connexion ILIAS.
+policy_change_rejected#:#Politique non modifiée : facteur confirmé requis, état modifié depuis l’affichage ou demande non valide. Rechargez la page.
+policy_reset_blocked#:#Retirez d’abord l’obligation MFA prévue avant de supprimer ce facteur.
+policy_live#:#Raccord 1.3.0 appliqué : les politiques individuelles sont effectives lors de la connexion et de la reprise de session.
+policy_preparation#:#Cœur original : les politiques sont enregistrées mais ne sont pas appliquées à la connexion.
+policy_active_label#:#MFA obligatoire
+policy_rescue_label#:#Compte temporaire d’installation
+policy_factor_maintenance#:#Les utilisateurs s’enrôlent eux-mêmes à la connexion ; la réinitialisation est réservée à l’administrateur après vérification de l’identité.
+policy_confirm_live#:#Je confirme cette modification de la politique MFA. Elle peut invalider une session en cours.
+policy_enable_live#:#Rendre le MFA obligatoire
+policy_disable_live#:#Désactiver l’obligation MFA
+policy_saved_live#:#Politique enregistrée. Elle sera vérifiée à la prochaine requête ou connexion.
+policy_setup_pending#:#Enrôlement personnel autorisé. Le compte doit configurer son facteur à la prochaine connexion.
+policy_setup_missing#:#Facteur obligatoire manquant sans autorisation. La connexion est refusée ; vérifiez la cause avant de réautoriser.
+policy_self_enrollment#:#Le secret TOTP et les codes de récupération sont uniquement présentés à l’utilisateur concerné. Aucun administrateur ne les reçoit.
+policy_reset_warning#:#Cette action supprime le facteur et tous ses codes de récupération, révoque les preuves précédentes et impose un nouvel enrôlement. Vérifiez l’identité hors bande avant de continuer.
+policy_authorize_warning#:#Cette action impose le MFA et autorise un enrôlement après le mot de passe. Vérifiez l’identité du titulaire et la maîtrise de ses identifiants avant de continuer.
+policy_identity_confirm#:#Je confirme avoir vérifié l’identité du titulaire et autorisé cette opération.
+policy_reset_personal#:#Réinitialiser et imposer un nouvel enrôlement
+policy_authorize_personal#:#Imposer le MFA et autoriser l’enrôlement
+audit_title#:#Journal d’audit MFA
+audit_back#:#Retour à la gestion des comptes
+audit_notice#:#Événements depuis la version 0.6.3 ; dates UTC, période de recherche maximale de 90 jours. Les identifiants correspondent aux comptes ILIAS. Le journal est local ; il n’est pas protégé contre l’altération par un administrateur de base de données.
+audit_unavailable#:#Journal indisponible ou formulaire expiré. Vérifiez la migration et recommencez.
+audit_from#:#Date de début (UTC)
+audit_to#:#Date de fin incluse (UTC)
+audit_user#:#ID utilisateur (facultatif)
+audit_actor#:#ID de l’acteur
+audit_event#:#Événement
+audit_all#:#Tous les événements
+audit_filter#:#Filtrer / première page
+audit_export#:#Exporter les résultats (CSV)
+audit_export_limit#:#Plus de 5 000 événements : réduisez la période ou les filtres pour exporter le résultat complet.
+audit_empty#:#Aucun événement pour ces filtres.
+audit_id#:#ID événement
+audit_date#:#Date et heure UTC
+audit_next#:#Page suivante
+audit_event_login_started#:#Défi MFA créé
+audit_event_login_verified#:#Second facteur validé
+audit_event_login_failed#:#Tentative MFA refusée ou erreur
+audit_event_login_cancelled#:#Défi MFA annulé
+audit_event_session_issued#:#Preuve de session délivrée
+audit_event_enrollment_failed#:#Confirmation d’enrôlement refusée
+audit_event_enrolled#:#Facteur enrôlé
+audit_event_recovery_used#:#Code de récupération consommé
+audit_event_personal_authorize#:#Activation personnelle du MFA
+audit_event_personal_recovery_renewed#:#Codes de récupération renouvelés
+audit_event_authorize#:#Enrôlement autorisé par administrateur
+audit_event_enable#:#MFA imposé par administrateur
+audit_event_disable#:#MFA désactivé par administrateur
+audit_event_reset#:#Facteur réinitialisé par administrateur
+audit_event_audit_export#:#Export du journal
+audit_event_login_blocked#:#Validation MFA temporairement bloquée
+audit_event_personal_blocked#:#Opération MFA personnelle temporairement bloquée
+unsupported_core_version#:#Ce candidat prend uniquement en charge les versions exactes ILIAS 10.2 et 10.12.
+role_dashboard#:#Tableau de bord MFA et gestion par rôle
+role_count_recorded#:#Comptes existants avec une politique ou un facteur
+role_count_protected#:#MFA obligatoire, facteur enregistré
+role_count_pending#:#MFA obligatoire, enrôlement autorisé en attente
+role_count_inconsistent#:#Politique obligatoire incohérente
+role_count_optional#:#Facteur enregistré, MFA non obligatoire
+role_clock#:#Heure du serveur
+role_clock_note#:#Comparer à une horloge fiable. La synchronisation NTP ne peut pas être certifiée ici ; exécuter le diagnostic de maintenance.
+role_title#:#Gérer l’obligation MFA des membres actuels d’un rôle
+role_scope#:#Opération ponctuelle sur les affectations directes, 100 membres au maximum. Aucun changement automatique lors des affectations ultérieures. Aucun facteur ni code de récupération n’est supprimé. Les rôles administrateur sont inclus.
+role_inactive#:#Raccord de connexion inactif : aucune opération collective autorisée.
+role_action#:#Action prévue
+role_member_excluded#:#Exclu : compte anonyme ou réservé
+role_member_inactive#:#Exclu : compte inactif ou absent
+role_member_external#:#Exclu : authentification non locale
+role_member_inconsistent#:#Incohérence : traitement individuel nécessaire
+role_member_pending#:#Enrôlement déjà autorisé, inchangé
+role_member_protected#:#MFA déjà obligatoire, inchangé
+role_member_enable#:#Imposer le MFA avec le facteur existant
+role_member_authorize#:#Imposer le MFA et autoriser un nouvel enrôlement
+role_member_no_factor#:#Sans facteur : inchangé
+role_changes#:#Nombre de comptes à modifier
+role_confirm#:#Je confirme cet aperçu et, pour chaque nouvel enrôlement prévu, avoir vérifié hors bande l’identité du titulaire et autorisé sa procédure.
+role_apply#:#Confirmer les modifications
+role_applied#:#Politiques enregistrées et journalisées
+role_refused#:#Opération refusée ou résultat non confirmé. Vérifiez le rôle (100 membres maximum), les droits, le délai de cinq minutes et l’état du service. Refaire un aperçu avant de réessayer.
+role_search#:#Rechercher un rôle par titre
+role_search_button#:#Rechercher
+role_search_limit#:#50 premiers résultats. Affinez la recherche.
+role_select#:#Rôle ILIAS (titre et ID)
+role_include_new#:#Pour imposer le MFA uniquement : inclure les comptes sans facteur et autoriser leur enrôlement après vérification d’identité
+role_preview#:#Afficher l’aperçu
+role_operation#:#Opération à appliquer
+role_operation_enable#:#Imposer le MFA
+role_operation_disable#:#Désactiver l’obligation MFA
+role_member_disable#:#Retirer l’obligation MFA (facteur et codes conservés)
+role_member_disable_pending#:#Retirer l’obligation MFA et annuler l’autorisation d’enrôlement
+role_member_optional#:#MFA déjà non obligatoire : inchangé
+role_disable_warning#:#Les comptes concernés pourront se connecter avec leur seul mot de passe. L’opération modifie les politiques individuelles, y compris si elles ont été imposées individuellement ou via un autre rôle. Aucun facteur ni code de récupération n’est supprimé. Les enrôlements en attente seront annulés.
+role_confirm_disable#:#Je confirme le retrait de l’obligation MFA pour les comptes indiqués dans cet aperçu.
+role_apply_disable#:#Confirmer la désactivation de l’obligation MFA
+
+policy_all_local_accounts#:#Tous les comptes locaux actifs peuvent être protégés, y compris root et les administrateurs système. Aucun compte n’est exempté.
+policy_self_protection#:#Vous pouvez renforcer votre propre compte. Pour retirer votre obligation ou réinitialiser votre facteur, utilisez un autre administrateur ou la procédure de récupération hors ligne.
+role_member_excluded_self#:#Votre propre compte : retrait réservé à un autre administrateur
+audit_event_offline_recovery#:#Récupération d’urgence hors ligne (maintenance système)
+activation_blocked#:#Préparez le raccord avec Composer, installez puis activez le plugin. Si le raccord initial exempte encore le compte d’installation, terminez la finalisation par Composer (voir README).
+core_restore_required#:#Vérifiez le raccord ; pour désinstaller, restaurez d’abord le cœur avec composer mfa:restore.
+diagnostic_title#:#Diagnostic des permissions et de la sécurité
+diagnostic_refresh#:#Actualiser le diagnostic
+diagnostic_warning#:#Durcissement recommandé (non bloquant)
+diagnostic_ok#:#Aucune faiblesse de droits détectée dans le périmètre contrôlé
+diagnostic_scope#:#Contrôle local des chemins de connexion, du plugin, du runtime, des dépendances et des métadonnées de la clé. Ce contrôle ne constitue pas un audit complet du serveur.
+diagnostic_risk#:#Le MFA reste utilisable si les fichiers ILIAS appartiennent à Apache. Un serveur web compromis pourrait néanmoins modifier le code d’authentification et contourner la protection. Les empreintes détectent des modifications accidentelles, pas un attaquant qui peut aussi modifier leur descripteur.
+diagnostic_issues#:#points à vérifier.
+diagnostic_path#:#Chemin
+diagnostic_owner#:#UID:GID
+diagnostic_mode#:#Droits
+diagnostic_result#:#Résultat
+diagnostic_writable#:#Propriétaire non root ou écriture possible
+diagnostic_structure#:#Chemin absent, lien ou type inattendu
+diagnostic_limit#:#Limite du parcours atteinte
+diagnostic_unreadable#:#Parcours incomplet
+diagnostic_key#:#Clé absente, illisible ou permissions incorrectes (hors répertoire web)
+diagnostic_truncated#:#Les 100 premiers points sont affichés.
+diagnostic_manual#:#Contrôle manuel nécessaire pour les chemins non examinés, le journal privé ou les anomalies. Vérifier les liens et sauvegarder le serveur avant toute correction.
+diagnostic_commands#:#Proposition de commandes à effectuer par root, services arrêtés et sources vérifiées. Ne pas appliquer aux données, caches ou journaux ILIAS. Ces commandes ne sont jamais exécutées par le plugin.
+diagnostic_review_commands#:#Exemples pour examen uniquement : ne pas exécuter tant que les anomalies et les archives privées n’ont pas été contrôlées. Pour le durcissement complet, suivre le README.
+diagnostic_unavailable#:#Diagnostic indisponible ; le résultat du contrôle ne modifie pas les règles MFA.
+admin_tab_diagnostic#:#Diagnostic sécurité
+admin_tab_dashboard#:#Tableau de bord MFA
+admin_tab_users#:#Gestion des utilisateurs
+admin_tab_roles#:#Gestion par rôle
+admin_tab_audit#:#Journal d’audit
+diagnostic_script_title#:#Script de résolution des permissions
+diagnostic_script_trusted#:#Exécuter en root le script fourni dans une copie vérifiée du dépôt public ILIAS10-MFA, détenue par root HORS du répertoire web (exemple /opt/ILIAS10-MFA). Adapter cet emplacement si nécessaire. Ne jamais exécuter en root la copie modifiable par Apache.
+diagnostic_script_check#:#1. Prévisualiser le périmètre et vérifier les chemins, sans modifier les permissions.
+diagnostic_script_apply#:#2. Après sauvegarde complète, vérification de l’intégrité des sources, isolement du serveur et arrêt des tâches Apache (y compris les tâches planifiées), appliquer le durcissement. En cas de refus, ne pas forcer. Arrêter aussi ilserver.service s’il est installé (Java/Lucene). Le script indique les processus encore actifs.
+diagnostic_script_after#:#3. Vérifier l’état du cœur en root avec le gestionnaire fiabilisé, puis redémarrer les services manuellement et actualiser ce diagnostic. Les prochaines opérations sur le code protégé relèvent du compte de maintenance root ; suivre le README. Les données ILIAS et le contenu de la clé ne sont pas modifiés. Redémarrer ilserver également s’il était actif avant la maintenance.
+method_label#:#Méthode enregistrée
+method_totp#:#Application TOTP
+method_email#:#Code par e-mail
+method_totp_only#:#TOTP imposé
+method_force_totp#:#Imposer le TOTP
+method_allow_email#:#Autoriser à nouveau le choix e-mail
+method_force_warning#:#Impose le MFA par application. Un facteur e-mail existant sera réinitialisé ; vérifiez l’identité du titulaire et prévoyez un nouvel enrôlement.
+method_allow_warning#:#Le MFA reste obligatoire ; l’utilisateur pourra changer de méthode après avoir vérifié son facteur actuel.
+audit_event_email_sent#:#Code e-mail transmis au relais SMTP
+audit_event_email_send_failed#:#Envoi e-mail refusé ou indisponible
+audit_event_totp_forced#:#TOTP imposé
+audit_event_email_allowed#:#Choix e-mail autorisé
+audit_event_factor_method_changed#:#Méthode MFA changée

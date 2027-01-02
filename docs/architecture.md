@@ -1,3 +1,5 @@
+> **Document historique de conception.** Pour l’architecture effectivement distribuée en 1.3.0, consulter le [dossier technique actuel](architecture-1.3.0.md).
+
 # Architecture — version initiale
 
 ## Périmètre

@@ -1,3 +1,5 @@
+> **Archive historique — 1.2.0.** Les commandes de ce document concernent uniquement cette ancienne version. Pour la version stable 1.3.0, suivre le [guide du dépôt administrateur](https://github.com/vincent-sayah/ILIAS10-MFA). Le [dossier 1.3.0](../docs/public-distribution-1.3.0.md) décrit les évolutions.
+
 # MultiFactorAuth pour ILIAS 10
 
 **Version 1.2.0 — candidat de qualification : MFA pour tous les comptes locaux actifs, y compris root et administrateurs système.**

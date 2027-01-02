@@ -1,0 +1,243 @@
+<?php
+
+declare(strict_types=1);
+
+// Root-owned runtime, outside the document root. Called only by the exact
+// personal-settings recipe, never as an independent public endpoint.
+require_once __DIR__ . '/bridge.php';
+require_once __DIR__ . '/src/PersonalAction.php';
+
+use ILIAS\Authentication\Password\LocalUserPasswordManager;
+use IliasMfa\EnrollmentStore;
+use IliasMfa\EmailOtp;
+use IliasMfa\AuditStore;
+use IliasMfa\PersonalAction;
+use IliasMfa\RecoveryCodes;
+use IliasMfa\SecretCipher;
+use IliasMfa\SqlAttemptGate071;
+use IliasMfa\TotpService;
+
+final class ilMfa62Personal
+{
+    private const FORM = 'mfa062_personal_form';
+
+    /** All active local accounts after bootstrap finalization; identity is server-side. */
+    public static function eligible(ilObjUser $user, ilAuthSession $auth, int $rescue): bool
+    {
+        global $DIC;
+        $uid = $user->getId();
+        $repo = $DIC['component.repository'];
+        if (!$repo->hasPluginId('mfa10') || !$repo->getPluginById('mfa10')->isActivated()) return false;
+        return $rescue === 0 && defined('CLIENT_ID') && (string) CLIENT_ID !== ''
+            && defined('ANONYMOUS_USER_ID') && defined('SYSTEM_ROLE_ID')
+            && session_status() === PHP_SESSION_ACTIVE && session_id() !== ''
+            && $uid > 0 && $uid !== $rescue && $uid !== (int) ANONYMOUS_USER_ID
+            && $auth->isAuthenticated() && !$auth->isExpired() && $auth->getUserId() === $uid
+            && $DIC->user()->getId() === $uid
+            && !ilSession::get('used_external_auth_mode')
+            && ilObjUser::_lookupActive($uid)
+            && in_array(ilObjUser::_lookupAuthMode($uid),['local','default'],true)
+            && (int) ilAuthUtils::_getAuthMode(ilObjUser::_lookupAuthMode($uid)) === ilAuthUtils::AUTH_LOCAL;
+    }
+
+    /** Same key ownership/permissions as the existing login bridge. */
+    private static function key(): string
+    {
+        $path = '/etc/ilias-mfa/master.key';
+        $dir = @lstat(dirname($path));
+        $file = @lstat($path);
+        if (!is_array($dir) || ($dir['mode'] & 0170000) !== 0040000
+            || $dir['uid'] !== 0 || ($dir['mode'] & 0022) !== 0
+            || !is_array($file) || ($file['mode'] & 0170000) !== 0100000
+            || $file['uid'] !== 0 || ($file['mode'] & 0037) !== 0
+            || $file['nlink'] !== 1 || $file['size'] !== 32) throw new RuntimeException('MFA key unavailable.');
+        $key = @file_get_contents($path,false,null,0,33);
+        if (!is_string($key) || strlen($key) !== 32) throw new RuntimeException('MFA key unavailable.');
+        return $key;
+    }
+
+    private static function password(array $row, string $password): bool
+    {
+        if ((int)($row['active'] ?? 0) !== 1 || !in_array($row['auth_mode'] ?? null,['local','default'],true)
+            || (int)ilAuthUtils::_getAuthMode($row['auth_mode']) !== ilAuthUtils::AUTH_LOCAL
+            || !is_string($row['passwd'] ?? null) || $row['passwd'] === ''
+            || !is_string($row['passwd_enc_type'] ?? null) || !array_key_exists('passwd_salt',$row)) return false;
+        // The native encoder verifies the current locked row without
+        // LocalUserPasswordManager::verifyPassword's opportunistic rehash.
+        // Rehash remains the responsibility of the regular native login.
+        $manager = LocalUserPasswordManager::getInstance();
+        if (!$manager->isEncodingTypeSupported($row['passwd_enc_type'])) return false;
+        $encoder = $manager->getEncoderFactory()->getEncoderByName($row['passwd_enc_type']);
+        return $encoder->isPasswordValid($row['passwd'],$password,(string)$row['passwd_salt']);
+    }
+
+    private static function esc(string $s): string
+    {
+        return htmlspecialchars($s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+    }
+
+    private static function tr(bool $fr, string $a, string $b): string
+    {
+        return self::esc($fr ? $a : $b);
+    }
+
+    /** All changes require a live session, one-use POST token, current
+     * password and (when enrolled) a fresh proof of the old factor. The old
+     * enrollment is preserved until the replacement factor is confirmed. */
+    public static function render(ilObjUser $user, ilAuthSession $auth, int $rescue, string $epoch,
+        string $action, bool $fr): string
+    {
+        global $DIC;
+        $t=static fn(string $a,string $b): string=>self::tr($fr,$a,$b);
+        $html='<h2>'.$t('Double authentification (MFA)','Two-factor authentication (MFA)').'</h2>';
+        try {
+            if (headers_sent() || !self::eligible($user,$auth,$rescue)) return $html.'<p>'.$t('Accès indisponible.','Access unavailable.').'</p>';
+            header('Cache-Control: no-store, private, max-age=0'); header('Pragma: no-cache'); header('Referrer-Policy: no-referrer');
+            $uid=$user->getId(); $client=(string)CLIENT_ID; $db=$DIC->database();
+            $store=new EnrollmentStore($db,new AuditStore($db));
+            $status=$store->personalStatus($uid); $p=$status['policy']; $revision=$p['revision']??''; $method=$status['method'];
+            $ctx=null;
+            if ($p['required']??false) $ctx=ilMfa61Bridge::personalContext($uid,$epoch);
+            $canEnable=PersonalAction::canEnable($p,$status['enrolled']);
+            $canChange=$ctx!==null&&!$p['setup']&&$status['enrolled'];
+            $address=ilMfa61Bridge::accountEmail($uid); $mailAvailable=$address!==null&&ilMfa61Bridge::mailer()->available();
+            $target=$method==='email'?'totp':'email';
+            $canSwitch=$canChange&&($target==='totp'||(!($p['totp_only']??false)&&$mailAvailable));
+            $request=$DIC->http()->request(); $now=time(); $state=null; $message='';
+            if ($request->getMethod()==='POST') {
+                $old=ilSession::get(self::FORM); ilSession::clear(self::FORM);
+                $posted=$request->getParsedBody(); $posted=is_array($posted)?$posted:[];
+                $op=$posted['mfa62_action']??null;
+                $valid=PersonalAction::consume($old,$client,$uid,session_id(),$epoch,$revision,$now,
+                    $posted['mfa62_csrf']??null,$posted['mfa62_revision']??null);
+                if ($valid && is_string($op)) {
+                    $gate=new SqlAttemptGate071($db,$client);
+                    if (in_array($op,['send_switch','send_renew'],true) && $canChange && $mailAvailable
+                        && (($op==='send_switch'&&$canSwitch)||($op==='send_renew'&&$method==='email'))
+                        && EmailOtp::isDigest($old['challenge']??null)) {
+                        $purpose=$op==='send_renew'?'renew':($method==='email'?'switch_old':'switch_new');
+                        $sent=$gate->run($uid,static function () use ($uid,$epoch,$gate,$ctx,$purpose,$old,$address,$now): bool {
+                            if ($gate->remaining($uid,$now)>0||$ctx->bindings()!==ilMfa61Bridge::personalContext($uid,$epoch)->bindings()) return false;
+                            return ilMfa61Bridge::emailStore()->issue($ctx,$purpose,$old['challenge'],$address,$now,
+                                $old['issued']+PersonalAction::TTL,[ilMfa61Bridge::mailer(),'send']);
+                        });
+                        (new AuditStore($db))->record($sent?'email_sent':'email_send_failed',$uid,$uid,$now);
+                        $state=$old; $state['token']=bin2hex(random_bytes(32));
+                        $message=$sent?$t('Code envoyé. Consultez votre messagerie.','Code sent. Check your email.'):
+                            $t('Envoi indisponible. Patientez au moins 60 secondes avant de recommencer.','Delivery unavailable. Wait at least 60 seconds before retrying.');
+                    } elseif (($posted['mfa62_confirm']??null)==='yes' && (($op==='enable'&&$canEnable)
+                        || ($op==='renew'&&$canChange)||($op==='switch'&&$canSwitch))) {
+                        $password=$posted['mfa62_password']??null; $code=$posted['mfa62_code']??null;
+                        $newCode=$posted['mfa62_new_code']??'';
+                        $result=$gate->run($uid,static function () use ($gate,$uid,$client,$now,$password,$op,$code,$newCode,$revision,
+                            $store,$user,$auth,$rescue,$epoch,$ctx,$old,$target,$method): array {
+                            if (!$gate->reserve($client,$uid,$now)) return [];
+                            if (!is_string($password)||$password===''||strlen($password)>4096) return [];
+                            $verify=static fn(array $row): bool=>self::eligible($user,$auth,$rescue)
+                                && ($op==='enable'||ilMfa61Bridge::resume($uid,$epoch))&&self::password($row,$password);
+                            if ($op==='enable') {
+                                self::key();
+                                $verifyRetained=static function (array $account,array $factor) use ($client,$uid): bool {
+                                    if (($factor['factor_method']??null)==='totp') return true;
+                                    $email=$account['email']??null;
+                                    return ($factor['factor_method']??null)==='email' && EmailOtp::validAddress($email)
+                                        && ilMfa61Bridge::mailer()->available()
+                                        && hash_equals($factor['email_binding'],ilMfa61Bridge::emailService()->addressBinding($client,$uid,$email));
+                                };
+                                if ($store->personalAuthorize($uid,$now,$verify,$revision===''?null:$revision,$verifyRetained)) {
+                                    $gate->accept($uid); return ['enabled'=>true];
+                                }
+                                return [];
+                            }
+                            if (!is_string($code)||!is_string($newCode)||!EmailOtp::isDigest($old['challenge']??null)) return [];
+                            $key=self::key(); $cipher=new SecretCipher($key); $totp=new TotpService();
+                            $recovery=new RecoveryCodes(hash_hkdf('sha256',$key,32,'ILIAS-MFA/recovery/v1'));
+                            // Preserve the established TOTP renewal behaviour.
+                            if ($op==='renew'&&$method==='totp') {
+                                $codes=$store->personalRenew($uid,$client,$revision,$code,$now,$cipher,$totp,$recovery,$verify);
+                                if ($codes!==null) { $gate->accept($uid); return ['codes'=>$codes,'reconnect'=>false]; }
+                                return [];
+                            }
+                            $newCiphertext=$op==='switch'&&$target==='totp'?($old['new_ciphertext']??''):
+                                $cipher->encrypt($totp->generateSecret(),$client,$uid);
+                            if (!is_string($newCiphertext)||$newCiphertext==='') return [];
+                            $codes=$store->personalReplace($ctx,$revision,$op==='renew'?'renew':$target,$newCiphertext,$code,$newCode,$now,
+                                $cipher,$totp,$recovery,ilMfa61Bridge::emailService(),$verify,
+                                static fn(string $email,string $otp,string $purpose): bool=>ilMfa61Bridge::emailStore()->consume($ctx,$purpose,$old['challenge'],$email,$otp,$now));
+                            if ($codes!==null) { $gate->accept($uid); return ['codes'=>$codes,'reconnect'=>true]; }
+                            return [];
+                        });
+                        if ($result['enabled']??false) {
+                            ilSession::clear(ilMfa61Bridge::PENDING); $auth->setAuthenticated(false,$uid);
+                            header('Location: login.php',true,303); exit;
+                        }
+                        if (isset($result['codes'])) {
+                            if ($result['reconnect']) { ilSession::clear(ilMfa61Bridge::PROOF); $auth->setAuthenticated(false,$uid); }
+                            $html.='<div role="status" class="alert alert-success">'.$t('Facteur et codes enregistrés. Les anciens codes ne sont plus valides.',
+                                'Factor and codes saved. Previous codes are no longer valid.').'</div><p>'
+                                .$t('Conservez ces huit codes hors ligne. Ils ne seront plus affichés.','Save these eight codes offline. They will not be shown again.').'</p><ul>';
+                            foreach ($result['codes'] as $item) $html.='<li><code>'.self::esc($item).'</code></li>';
+                            return $html.'</ul>'.($result['reconnect']?'<p><a href="login.php">'.$t('Se reconnecter','Sign in again').'</a></p>':'');
+                        }
+                        $remaining=$gate->remaining($uid,time());
+                        if ($remaining>0) $message=$t('MFA bloqué temporairement : ','MFA temporarily blocked: ').$remaining.' s.';
+                        else { $state=$old; $state['token']=bin2hex(random_bytes(32)); }
+                    }
+                }
+                if ($message==='') $message=$t('Opération refusée. Vérifiez le mot de passe, les codes et l’état du compte.','Operation refused. Check password, codes and account status.');
+                $html.='<div role="status" class="alert alert-info">'.$message.'</div>';
+                // Reject a policy or factor changed concurrently, before redisplay.
+                if ($store->personalStatus($uid)!==$status) return $html.'<p>'.$t('Actualisez la page.','Reload the page.').'</p>';
+            }
+            $html.='<p><strong>'.$t('MFA obligatoire','MFA required').'</strong> : '.(($p['required']??false)?$t('Oui','Yes'):$t('Non','No')).'</p>';
+            if ($method!==null) $html.='<p><strong>'.$t('Méthode enregistrée','Enrolled method').'</strong> : '.($method==='totp'?$t('Application TOTP','TOTP app'):$t('Code par e-mail','Email code')).'</p>';
+            if ($p['totp_only']??false) $html.='<p>'.$t('Application TOTP imposée par l’administrateur.','TOTP app required by administrator.').'</p>';
+            if (!$canEnable&&!$canChange) return $html.'<p>'.$t('Adressez-vous à l’administrateur.','Contact the administrator.').'</p>';
+            if ($state===null || $state['issued']+PersonalAction::TTL<=time()) {
+                $state=PersonalAction::issue($client,$uid,session_id(),$epoch,$revision,time());
+                $state['challenge']=bin2hex(random_bytes(32));
+                if ($canSwitch&&$target==='totp') $state['new_ciphertext']=(new SecretCipher(self::key()))->encrypt((new TotpService())->generateSecret(),$client,$uid);
+            }
+            ilSession::set(self::FORM,$state);
+            $hidden='<input type="hidden" name="mfa62_csrf" value="'.self::esc($state['token']).'">'
+                .'<input type="hidden" name="mfa62_revision" value="'.self::esc($revision).'">';
+            $form=static fn(string $op): string=>'<form method="post" action="'.self::esc($action).'">'.$hidden
+                .'<input type="hidden" name="mfa62_action" value="'.self::esc($op).'">';
+            $field=static fn(string $name,string $label,string $type='text'): string=>'<div class="form-group"><label>'.$label
+                .'<input class="form-control" name="'.$name.'" type="'.$type.'" '.($type==='password'?'autocomplete="current-password" maxlength="4096"':PersonalAction::codeFieldAttributes()).' required></label></div>';
+            $button=static fn(string $text): string=>'<button class="btn btn-primary" type="submit" name="cmd[showMfaSettings]" value="1">'.$text.'</button></form>';
+            $confirm='<p><label><input type="checkbox" name="mfa62_confirm" value="yes" required> '.$t('Je confirme cette opération.','I confirm this operation.').'</label></p>';
+            $passwordField=$field('mfa62_password',$t('Mot de passe actuel','Current password'),'password');
+            if ($canEnable) {
+                $html.='<p>'.($status['enrolled']
+                    ?$t('Votre facteur enregistré sera conservé. Vous devrez le valider à la prochaine connexion.',
+                        'Your enrolled factor will be retained. Verify it at your next login.')
+                    :$t('À la prochaine connexion, choisissez et enregistrez votre méthode MFA.',
+                        'At your next login, choose and enroll your MFA method.')).'</p>';
+                return $html.$form('enable').$passwordField.$confirm.$button($t('Activer le MFA','Enable MFA'));
+            }
+            $html.='<p>'.$t('Codes de récupération restants : ','Remaining recovery codes: ').(int)$status['remaining'].'</p>';
+            $html.='<h3>'.$t('Renouveler les codes de récupération','Renew recovery codes').'</h3>';
+            if ($method==='email') $html.=$form('send_renew').$button($t('Envoyer un code par e-mail','Send email code'));
+            $html.=$form('renew').$passwordField.$field('mfa62_code',$method==='email'?$t('Code reçu par e-mail','Email code'):$t('Nouveau code TOTP','Fresh TOTP code')).$confirm.$button($t('Renouveler','Renew'));
+            if ($canSwitch) {
+                $html.='<h3>'.$t('Changer de méthode','Change method').'</h3><p>'.$t('Confirmez votre ancien facteur et le nouveau. Les anciens codes de récupération seront révoqués.','Confirm the old and new factors. Old recovery codes will be revoked.').'</p>';
+                if ($target==='totp') {
+                    $secret=(new SecretCipher(self::key()))->decrypt($state['new_ciphertext'],$client,$uid);
+                    try { $qr=(new \IliasMfa\ProvisioningQr(new TotpService()))->dataUri($secret,$client,$uid);
+                        $html.='<p><img width="240" height="240" src="'.self::esc($qr).'" alt="QR code"></p>'; } catch (Throwable $e) {}
+                    $html.='<p>'.$t('Clé confidentielle','Confidential key').' : <code>'.self::esc($secret).'</code></p>';
+                }
+                $html.=$form('send_switch').$button($t('Envoyer un code par e-mail','Send email code'));
+                $html.=$form('switch').$passwordField
+                    .$field('mfa62_code',$method==='totp'?$t('Ancien facteur : code TOTP','Old factor: TOTP code'):$t('Ancien facteur : code e-mail','Old factor: email code'))
+                    .$field('mfa62_new_code',$target==='totp'?$t('Nouveau facteur : code TOTP','New factor: TOTP code'):$t('Nouveau facteur : code e-mail','New factor: email code'))
+                    .$confirm.$button($t('Confirmer le changement','Confirm method change'));
+            }
+            return $html;
+        } catch (Throwable $e) {
+            ilSession::clear(self::FORM); error_log('[ILIAS MFA 1.3.0] personal_operation_failed');
+            return $html.'<p>'.$t('Fonction indisponible. Contactez l’administrateur.','Feature unavailable. Contact the administrator.').'</p>';
+        }
+    }
+}

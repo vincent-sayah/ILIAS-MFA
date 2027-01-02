@@ -1,0 +1,196 @@
+status_title#:#MultiFactorAuth — 1.3.0 (candidate)
+status_description#:#Manage individual MFA policies. Users enroll their own factors at sign-in.
+pilot_denied#:#This pilot is restricted to the signed-in system administrator.
+pilot_unavailable#:#Pilot unavailable. Check the encryption key, dependencies, permissions and plugin update.
+pilot_schema_missing#:#The storage table is missing. Update the plugin in ILIAS administration.
+pilot_http_warning#:#HTTP connection: use only an isolated VM and a fictional development factor. HTTPS will be required for real usage.
+pilot_bad_request#:#Invalid request. Reload the configuration and try again.
+pilot_cancelled#:#Enrollment cancelled.
+pilot_confirmed#:#Test factor enrolled. The encrypted secret is stored and the confirmation code has been consumed.
+pilot_invalid_code#:#Invalid, expired or previously used code.
+pilot_rate_limited#:#Too many test attempts. Wait five minutes.
+pilot_verified#:#Code valid and consumed. This does not change your ILIAS authentication.
+pilot_reset#:#Test factor removed.
+pilot_enrolled#:#Test TOTP factor enrolled
+pilot_wait_new_code#:#Wait for the next code if you have just confirmed enrollment. A code must never be accepted twice.
+pilot_pending#:#Pair an authenticator application
+pilot_manual_instructions#:#Manually add a test account in your app of the time-based type (TOTP, SHA-1, six digits, 30-second period).
+pilot_manual_key#:#Temporary setup key
+pilot_expiry#:#The procedure expires after five minutes or five confirmation attempts. Never share this key.
+pilot_not_enrolled#:#No test factor enrolled
+pilot_begin_button#:#Create a test TOTP factor
+pilot_confirm_button#:#Confirm enrollment
+pilot_cancel_button#:#Cancel enrollment
+pilot_verify_button#:#Verify test code
+pilot_reset_button#:#Remove test factor
+pilot_reset_confirm#:#I confirm removal of the selected account factor.
+pilot_code_label#:#Six-digit TOTP code
+pilot_qr_instructions#:#In your authenticator app, add an account by scanning this QR code. Then enter its six-digit code in the form.
+pilot_qr_alt#:#TOTP setup QR code. A manual setup alternative is available below.
+pilot_qr_unavailable#:#QR code unavailable. Use manual setup below.
+pilot_manual_toggle#:#I cannot scan the QR code: enter the key manually
+pilot_qr_confidential#:#Do not share the QR code or a screenshot of this page containing the secret.
+pilot_target_label#:#Selected account
+pilot_target_unavailable#:#Account not found or ineligible: only active local accounts are allowed, including root and administrators.
+login_maintenance_active#:#Missing, old or inconsistent integration: configuration is blocked until verified restoration.
+policy_users#:#User management
+policy_login_label#:#ILIAS login
+policy_select#:#Select account
+policy_choose_account#:#Select a local test account to manage its factor and policy.
+policy_overview#:#Accounts with a factor or policy
+policy_overview_limit#:#First 50 accounts only. Select by login to find another account.
+policy_empty#:#No accounts recorded.
+policy_factor_label#:#Factor enrolled
+policy_planned_label#:#Planned MFA (not enforced)
+policy_yes#:#Yes
+policy_no#:#No
+policy_enable#:#Plan mandatory MFA
+policy_disable#:#Remove planned requirement
+policy_confirm#:#I confirm this change to the preparatory policy.
+policy_saved#:#Policy saved. ILIAS login is not changed yet.
+policy_change_rejected#:#Policy unchanged: confirmed factor required, state changed since display or invalid request. Reload the page.
+policy_reset_blocked#:#Remove the planned MFA requirement before deleting this factor.
+policy_live#:#1.3.0 integration applied: individual policies take effect at login and session resume.
+policy_preparation#:#Original core: policies are stored but not enforced at login.
+policy_active_label#:#Mandatory MFA
+policy_rescue_label#:#Temporary installation account
+policy_factor_maintenance#:#Users enroll themselves at login; resetting a factor requires administrator identity verification.
+policy_confirm_live#:#I confirm this MFA policy change. It may invalidate an existing session.
+policy_enable_live#:#Require MFA
+policy_disable_live#:#Disable MFA requirement
+policy_saved_live#:#Policy saved. It will be checked on the next request or login.
+policy_setup_pending#:#Self-enrollment authorized. The account must register a factor at the next login.
+policy_setup_missing#:#Required factor missing without authorization. Login is denied; investigate before authorizing setup.
+policy_self_enrollment#:#The TOTP secret and recovery codes are shown only to the account holder. Administrators do not receive them.
+policy_reset_warning#:#This deletes the factor and all recovery codes, revokes prior proofs and requires new enrollment. Verify identity out of band before continuing.
+policy_authorize_warning#:#This requires MFA and authorizes setup after password validation. Verify identity and control of the credentials before continuing.
+policy_identity_confirm#:#I confirm that I verified the account holder’s identity and authorized this action.
+policy_reset_personal#:#Reset and require new enrollment
+policy_authorize_personal#:#Require MFA and authorize enrollment
+audit_title#:#MFA audit log
+audit_back#:#Back to account management
+audit_notice#:#Events since version 0.6.3; UTC dates, maximum search range 90 days. IDs refer to ILIAS accounts. The local log is not tamper-proof.
+audit_unavailable#:#Log unavailable or expired form. Check the migration and try again.
+audit_from#:#Start date (UTC)
+audit_to#:#Inclusive end date (UTC)
+audit_user#:#User ID (optional)
+audit_actor#:#Actor ID
+audit_event#:#Event
+audit_all#:#All events
+audit_filter#:#Filter / first page
+audit_export#:#Export results (CSV)
+audit_export_limit#:#Over 5,000 events: narrow the dates or filters to export the complete result.
+audit_empty#:#No event matches these filters.
+audit_id#:#Event ID
+audit_date#:#Date and time UTC
+audit_next#:#Next page
+audit_event_login_started#:#MFA challenge created
+audit_event_login_verified#:#Second factor verified
+audit_event_login_failed#:#MFA attempt rejected or error
+audit_event_login_cancelled#:#MFA challenge cancelled
+audit_event_session_issued#:#Session proof issued
+audit_event_enrollment_failed#:#Enrollment confirmation rejected
+audit_event_enrolled#:#Factor enrolled
+audit_event_recovery_used#:#Recovery code consumed
+audit_event_personal_authorize#:#Personal MFA activation
+audit_event_personal_recovery_renewed#:#Recovery codes renewed
+audit_event_authorize#:#Enrollment authorized by administrator
+audit_event_enable#:#MFA required by administrator
+audit_event_disable#:#MFA disabled by administrator
+audit_event_reset#:#Factor reset by administrator
+audit_event_audit_export#:#Audit export
+audit_event_login_blocked#:#MFA verification temporarily blocked
+audit_event_personal_blocked#:#Personal MFA operation temporarily blocked
+unsupported_core_version#:#This candidate supports only exact ILIAS versions 10.2 and 10.12.
+role_dashboard#:#MFA dashboard and role management
+role_count_recorded#:#Existing accounts with a policy or factor
+role_count_protected#:#MFA required, factor recorded
+role_count_pending#:#MFA required, authorized enrollment pending
+role_count_inconsistent#:#Inconsistent required policy
+role_count_optional#:#Factor recorded, MFA not required
+role_clock#:#Server time
+role_clock_note#:#Compare with a reliable clock. NTP synchronization cannot be certified here; run the maintenance diagnostic.
+role_title#:#Manage MFA requirements for current role members
+role_scope#:#One-time operation on direct assignments, maximum 100 members. Later membership changes are not automatic. No factor or recovery code is removed. Administrator roles are included.
+role_inactive#:#Login integration inactive: no bulk operation allowed.
+role_action#:#Planned action
+role_member_excluded#:#Excluded: anonymous or reserved account
+role_member_inactive#:#Excluded: inactive or missing account
+role_member_external#:#Excluded: non-local authentication
+role_member_inconsistent#:#Inconsistent: individual review required
+role_member_pending#:#Enrollment already authorized, unchanged
+role_member_protected#:#MFA already required, unchanged
+role_member_enable#:#Require MFA with existing factor
+role_member_authorize#:#Require MFA and authorize new enrollment
+role_member_no_factor#:#No factor: unchanged
+role_changes#:#Accounts to change
+role_confirm#:#I confirm this preview and, for each new enrollment, confirm that I verified the holder’s identity out of band and authorized enrollment.
+role_apply#:#Confirm changes
+role_applied#:#Policies saved and audited
+role_refused#:#Operation refused or result unconfirmed. Verify the role (maximum 100 members), permissions, five-minute expiry and service status. Preview again before retrying.
+role_search#:#Search roles by title
+role_search_button#:#Search
+role_search_limit#:#First 50 results. Refine the search.
+role_select#:#ILIAS role (title and ID)
+role_include_new#:#Only when requiring MFA: include accounts without a factor and authorize enrollment after identity verification
+role_preview#:#Preview
+role_operation#:#Operation to apply
+role_operation_enable#:#Require MFA
+role_operation_disable#:#Disable mandatory MFA
+role_member_disable#:#Remove MFA requirement (keep factor and recovery codes)
+role_member_disable_pending#:#Remove MFA requirement and cancel enrollment authorization
+role_member_optional#:#MFA already optional: unchanged
+role_disable_warning#:#Affected accounts will be able to sign in using only their password. This changes individual policies, including policies imposed individually or via another role. No factor or recovery code is removed. Pending enrollment authorizations will be cancelled.
+role_confirm_disable#:#I confirm removal of the MFA requirement for the accounts shown in this preview.
+role_apply_disable#:#Confirm disabling mandatory MFA
+
+policy_all_local_accounts#:#All active local accounts can be protected, including root and system administrators. No account is exempt.
+policy_self_protection#:#You can strengthen your own account. To remove your requirement or reset your factor, use another administrator or the offline emergency procedure.
+role_member_excluded_self#:#Your own account: removal requires another administrator
+audit_event_offline_recovery#:#Offline emergency recovery (system maintenance)
+activation_blocked#:#Prepare the integration with Composer, install and activate the plugin. If the initial integration still exempts the installation account, complete finalization with Composer (see README).
+core_restore_required#:#Verify the integration; before uninstalling, restore the core with composer mfa:restore.
+diagnostic_title#:#Permissions and security diagnostic
+diagnostic_refresh#:#Refresh diagnostic
+diagnostic_warning#:#Hardening recommended (not blocking)
+diagnostic_ok#:#No permission weakness detected within the inspected scope
+diagnostic_scope#:#Local checks on authentication paths, plugin, runtime, dependencies and key metadata. This is not a full server security audit.
+diagnostic_risk#:#MFA remains usable when Apache owns the ILIAS files. A compromised web process could nevertheless modify authentication code and bypass MFA. File hashes detect accidental changes, not an attacker who can also change the descriptor.
+diagnostic_issues#:#items to review.
+diagnostic_path#:#Path
+diagnostic_owner#:#UID:GID
+diagnostic_mode#:#Mode
+diagnostic_result#:#Result
+diagnostic_writable#:#Non-root owner or writable path
+diagnostic_structure#:#Missing path, link or unexpected file type
+diagnostic_limit#:#Inventory limit reached
+diagnostic_unreadable#:#Incomplete inventory
+diagnostic_key#:#Key missing, unreadable or incorrect permissions (outside web root)
+diagnostic_truncated#:#The first 100 items are shown.
+diagnostic_manual#:#Manually review uninspected paths, private journals and anomalies. Check links and back up the server before making changes.
+diagnostic_commands#:#Suggested root commands, with services stopped and sources verified. Do not apply to ILIAS data, caches or logs. The plugin never executes these commands.
+diagnostic_review_commands#:#Examples for review only: do not run before checking anomalies and private archives. See the README for full hardening.
+diagnostic_unavailable#:#Diagnostic unavailable; this result does not change MFA policy.
+admin_tab_diagnostic#:#Security diagnostic
+admin_tab_dashboard#:#MFA dashboard
+admin_tab_users#:#User management
+admin_tab_roles#:#Role management
+admin_tab_audit#:#Audit log
+diagnostic_script_title#:#Permission hardening script
+diagnostic_script_trusted#:#Run the script as root from a verified, root-owned copy of the public ILIAS10-MFA repository OUTSIDE the web root (for example /opt/ILIAS10-MFA). Adapt that location as needed. Never run the Apache-writable copy as root.
+diagnostic_script_check#:#1. Preview scope and check paths without changing permissions.
+diagnostic_script_apply#:#2. After a full backup, verification of source integrity, server isolation and stopping web-account tasks (including scheduled jobs), apply hardening. Do not force a refused operation. Also stop ilserver.service when installed (Java/Lucene). The script lists remaining processes.
+diagnostic_script_after#:#3. Verify core status as root using the trusted manager, then restart services manually and refresh this diagnostic. Future protected-code maintenance requires the root maintenance account; see the README. ILIAS data and key contents are unchanged. Restart ilserver as well if it was active before maintenance.
+method_label#:#Enrolled method
+method_totp#:#TOTP application
+method_email#:#Email code
+method_totp_only#:#TOTP required
+method_force_totp#:#Require TOTP
+method_allow_email#:#Allow email choice again
+method_force_warning#:#Require the TOTP app. An existing email factor will be reset; verify the account holder identity and arrange re-enrollment.
+method_allow_warning#:#MFA remains mandatory; the user may change methods after verifying the current factor.
+audit_event_email_sent#:#Email code delegated to SMTP relay
+audit_event_email_send_failed#:#Email delivery refused or unavailable
+audit_event_totp_forced#:#TOTP required
+audit_event_email_allowed#:#Email choice allowed
+audit_event_factor_method_changed#:#MFA method changed
